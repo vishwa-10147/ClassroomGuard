@@ -4,6 +4,49 @@ All notable changes to ClassroomGuard are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.2.0] - 2026-11-29
+
+### Security
+
+- Organisations were not kept apart everywhere. Reports and exports, evidence images, audit logs,
+  compliance records (data requests, consents, audit trail, data summary) and the organisation
+  endpoints now return and change only the caller's own organisation. Admins can no longer
+  change their organisation's plan, limits or active state; that is for super admins.
+- Live-alert broadcasts (`POST /api/v1/ws/broadcast`) reach only the caller's organisation; the
+  AI service must name one. A broadcast without an organisation is dropped.
+- `POST /api/v1/ai/heartbeat` accepts only the AI service token.
+- Camera stream URLs: usernames and passwords are masked in API responses and audit entries,
+  and only `rtsp`, `rtsps`, `http` and `https` addresses that are not loopback, link-local
+  (cloud metadata) or reserved are accepted and opened.
+- `?token=` is accepted only on media routes (recording files, camera streams, uploaded videos);
+  nginx no longer logs query strings.
+- Login takes the same time for unknown and known emails; audit entries record the client
+  address from the trusted proxy, not the client-supplied `X-Forwarded-For`, and now carry the
+  organisation.
+
+### Added
+
+- **Desktop app** (`desktop/`, Electron) for Windows, macOS and Linux: the same web app and
+  accounts, with native pop-up alerts, a tray icon with the unread count, start at login, and
+  sign-in tokens stored encrypted by the operating system. The server accepts its live-alert
+  connection through `DESKTOP_APP_ORIGIN` (default `app://classroomguard`).
+- **Automatic desktop updates:** pushing a `v*` tag builds the installers on Windows, macOS and
+  Linux (`.github/workflows/desktop-release.yml`) and publishes them as a GitHub Release;
+  installed apps download it and install it on their next restart.
+- `INSTALL.md`: every installation on one page (college server, Windows, Ubuntu, desktop app,
+  releases).
+- `backend/tests/test_tenant_isolation.py`: checks that one organisation never sees or changes
+  another's data.
+
+### Changed
+
+- `GET /api/v1/status` requires sign-in.
+- `POST /api/v1/uploads/video` is retired (410); upload with `POST /api/v1/recordings`.
+- Periodic AI frames are listed only on single-organisation installs (or to super admins), as
+  they carry no organisation.
+- Emails and camera IDs are checked for uniqueness across the install, matching the database;
+  a clash is a 409 instead of a server error.
+
 ## [1.1.0] - 2026-10-19
 
 ### Security

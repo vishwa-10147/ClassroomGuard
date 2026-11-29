@@ -39,6 +39,17 @@ On first run the app asks for the server address, the same one you type into the
 (for example `https://classroomguard.college.edu`). Change it later from the tray menu →
 *Change server…*; changing the server signs you out.
 
+## Automatic updates
+
+Installed apps check this repository's GitHub Releases at start and every 4 hours, download a
+new version in the background and install it on the next restart (tray menu → *Restart to
+update*). They never restart on their own. Releases are built and published by
+`.github/workflows/desktop-release.yml` when a `v*` tag is pushed; the tag must match the
+`version` in this folder's `package.json`. See [INSTALL.md §5](../INSTALL.md#5-releasing-a-new-version-auto-update).
+
+Auto-update works for the Windows installer and the Linux AppImage. macOS needs the app signed
+with an Apple Developer ID first; the `.deb` is updated by installing the new file.
+
 ## Before giving it to a college
 
 - **Code signing.** Unsigned builds show a Windows SmartScreen / macOS Gatekeeper warning. Add a

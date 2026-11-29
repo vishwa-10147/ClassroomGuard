@@ -1,7 +1,7 @@
 {
   "name": "classroomguard-desktop",
   "productName": "ClassroomGuard",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "ClassroomGuard desktop app: live exam alerts in the system tray",
   "main": "src/main.js",
   "private": true,
@@ -10,14 +10,14 @@
   "scripts": {
     "build:web": "node scripts/build-web.js",
     "start": "npm run build:web && electron .",
-    "check": "node --check src/main.js && node --check src/preload.js && node --check src/setup-preload.js && node --check src/storage.js && node --check src/proxy.js && node --check src/setup.js && node --test",
-    "dist:win": "npm run build:web && electron-builder --win",
-    "dist:mac": "npm run build:web && electron-builder --mac",
-    "dist:linux": "npm run build:web && electron-builder --linux"
+    "check": "node --check src/main.js && node --check src/preload.js && node --check src/setup-preload.js && node --check src/storage.js && node --check src/proxy.js && node --check src/updater.js && node --check src/setup.js && node --test",
+    "dist:win": "npm run build:web && electron-builder --win --publish never",
+    "dist:mac": "npm run build:web && electron-builder --mac --publish never",
+    "dist:linux": "npm run build:web && electron-builder --linux --publish never"
   },
   "devDependencies": {
     "electron": "^45.5.0",
-    "electron-builder": "^26.0.0"
+    "electron-builder": "^26.18.0"
   },
   "build": {
     "appId": "dev.classroomguard.desktop",
@@ -40,13 +40,16 @@
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true
+      "createDesktopShortcut": true,
+      "artifactName": "ClassroomGuard-Setup-${version}.${ext}"
     },
     "mac": {
       "target": [
-        "dmg"
+        "dmg",
+        "zip"
       ],
-      "category": "public.app-category.education"
+      "category": "public.app-category.education",
+      "artifactName": "ClassroomGuard-${version}-${arch}.${ext}"
     },
     "linux": {
       "target": [
@@ -54,9 +57,24 @@
         "deb"
       ],
       "category": "Education",
-      "syncDesktopName": true
+      "syncDesktopName": true,
+      "artifactName": "ClassroomGuard-${version}-${arch}.${ext}"
     },
-    "publish": null
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "vishwa-10147",
+        "repo": "ClassroomGuard",
+        "releaseType": "release"
+      }
+    ]
   },
-  "desktopName": "classroomguard.desktop"
+  "desktopName": "classroomguard.desktop",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/vishwa-10147/ClassroomGuard.git"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  }
 }

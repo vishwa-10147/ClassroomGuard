@@ -15,9 +15,11 @@
 
 ClassroomGuard watches classroom CCTV cameras, detects students using a **mobile phone** or an
 unpermitted **calculator**, and alerts invigilators in real time with an annotated evidence frame.
-Staff review and act on alerts from a web dashboard or a mobile app.
+Staff review and act on alerts from a web dashboard, a desktop app (Windows, macOS, Linux) or a
+mobile app, all signed in with the same account.
 
-> **Installing it on a college server?** Follow **[SETUP.md](SETUP.md)**.
+> **Installing?** **[INSTALL.md](INSTALL.md)** covers the college server, Windows and Ubuntu
+> developer machines, the desktop app and releases. Full server walk-through: [SETUP.md](SETUP.md).
 > The operations guide for IT departments is [docs/DEPLOY_ONPREM.md](docs/DEPLOY_ONPREM.md).
 
 ClassroomGuard supports invigilators. It does not replace them. Every alert is a prompt for a
@@ -38,6 +40,7 @@ person to check, never proof on its own (see [Detection accuracy](#detection-acc
 - [Database and migrations](#database-and-migrations)
 - [Running locally](#running-locally)
 - [Running in production](#running-in-production)
+- [Desktop app](#desktop-app)
 - [API](#api)
 - [Testing](#testing)
 - [Linting and type checking](#linting-and-type-checking)
@@ -79,6 +82,7 @@ person to check, never proof on its own (see [Detection accuracy](#detection-acc
 | **Accounts** | Email password reset; automatic session renewal; rate-limited sign-in; accounts created by administrators |
 | **Compliance** | Evidence retention enforced nightly; consent records; personal-data export and erasure endpoints |
 | **Operations** | One-command installer, HTTPS, backup and restore, update script, health checks, optional Prometheus and Grafana |
+| **Desktop** | Electron app for Windows, macOS and Linux: the same screens and accounts as the website, native pop-up alerts, tray icon with the unread count, start at login, sign-in kept encrypted by the operating system |
 | **Mobile** | Expo (React Native) app with alerts, cameras and push notifications |
 
 ## Architecture
@@ -96,6 +100,7 @@ flowchart LR
     browser["Staff browsers"] -->|HTTPS 443| caddy["Caddy<br/>TLS"]
     caddy --> web["Web app<br/>nginx"]
     web -->|"/api, /ws"| api
+    desktop["Desktop app<br/>Electron"] -->|"HTTPS /api, WSS /ws"| caddy
     mobile["Mobile app"] -->|"HTTPS, WSS"| caddy
 ```
 
@@ -112,6 +117,7 @@ diagrams and the data model: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | Background jobs | Celery worker and beat on Redis |
 | Data | PostgreSQL 16, Redis 7 |
 | AI engine | PyTorch (CUDA 12.6), Ultralytics YOLO26 detector, YOLOv8m-pose, ByteTrack, OpenCV |
+| Desktop | Electron 45, electron-builder (NSIS, DMG, AppImage, deb) |
 | Mobile | Expo / React Native, Expo Router |
 | Edge | Caddy 2.8 (on-premise HTTPS) |
 | Delivery | Docker Compose; GitHub Actions (CI and AWS deploy) |
@@ -131,6 +137,7 @@ ClassroomGuard/
 │   ├── alembic/                database migrations
 │   └── tests/                  HTTP tests against a running API
 ├── ai/                         AI engine, training and evaluation scripts, rules tests
+├── desktop/                    Electron desktop app (wraps the web app; tray, notifications)
 ├── mobile/                     Expo mobile app
 ├── e2e/                        Playwright end-to-end tests
 ├── deploy/                     Caddy configuration and certificate folder
@@ -203,6 +210,9 @@ root. [`.env.example`](.env.example) lists them with comments. The required valu
 | `REDIS_PASSWORD` | Redis password (the bundled Redis refuses to start without it) |
 | `JWT_SECRET` | Signs access tokens; 32+ random characters (the API refuses to start in production otherwise) |
 | `AI_SERVICE_TOKEN` | Shared secret the AI engine uses to send detections |
+
+Optional: `DESKTOP_APP_ORIGIN` (default `app://classroomguard`) lets the desktop app receive live
+alerts; set it empty to refuse the desktop app.
 
 Generate secrets with `openssl rand -hex 32`. Never commit `.env`. The installer creates it with
 `chmod 600`, and `scripts/update.sh` adds secrets that newer releases require. With
@@ -277,10 +287,46 @@ sudo docker compose ps             # every service Up / healthy
 Backups, updates, scaling to more cameras and the security checklist:
 [docs/DEPLOY_ONPREM.md](docs/DEPLOY_ONPREM.md).
 
+## Desktop app
+
+The `desktop/` folder holds an Electron app that shows the **same web app** and talks to the
+**same server**, so staff sign in with their usual account and can use the website and the
+desktop app at the same time. It is meant for the people who watch for alerts all day, such as
+the security desk:
+
+- **Pop-up alerts with sound**, even when the window is minimised or closed.
+- **Tray icon** with the unread-alert count; it turns red when something needs attention.
+- **Keeps running in the tray** when the window is closed, and can **start at login** (tray menu).
+- **Sign-in kept encrypted** by the operating system (DPAPI, Keychain or libsecret).
+
+Build it on the operating system you are building for:
+
+```bash
+cd desktop
+npm install
+npm start            # builds the web app and opens the desktop app
+npm run dist:win     # Windows installer in desktop/release/
+npm run dist:mac     # macOS .dmg (on a Mac)
+npm run dist:linux   # AppImage and .deb
+```
+
+Installed apps **update themselves** from this repository's GitHub Releases: pushing a version
+tag runs `.github/workflows/desktop-release.yml`, which builds the installers on Windows, macOS
+and Linux and publishes the release ([INSTALL.md §5](INSTALL.md#5-releasing-a-new-version-auto-update)).
+
+On first run the app asks for the server address, the same one staff type into the browser.
+The web app is bundled inside the desktop app; its `/api` calls are forwarded to that server and
+live alerts use the same WebSocket. Unsigned builds show a Windows SmartScreen or macOS
+Gatekeeper warning until a code-signing certificate is added. Details:
+[desktop/README.md](desktop/README.md).
+
 ## API
 
 - REST under `/api/v1`, JSON, bearer access tokens (`Authorization: Bearer <token>`).
-- WebSocket at `/ws?token=<access token>` for live `alert` and `detection` messages.
+- WebSocket at `/ws?token=<access token>` for live `alert` and `detection` messages, delivered
+  only to users of the same organisation.
+- A token in the URL (`?token=`) is accepted only where headers cannot be sent: recording files,
+  camera streams and snapshots, and uploaded videos.
 - The AI engine authenticates with the `X-Service-Token` header.
 - Every route is protected by a named permission, enforced from one catalogue in
   `backend/app/core/permissions.py`.
@@ -297,10 +343,13 @@ and the WebSocket protocol are in [docs/API.md](docs/API.md). The OpenAPI schema
 | AI rules | `ai/tests` | `python -m pytest ai/tests` | `numpy`, `pytest` |
 | Web unit | `src/**/*.test.ts` | `npx jest src` | `npm install` |
 | End-to-end | `e2e/` | `npx playwright test` | Running stack; see [SETUP.md](SETUP.md#running-the-tests) for variables |
+| Desktop app | `desktop/test` | `cd desktop && npm run check` | `npm install` in `desktop/` |
 
-Results at the v1.0.0 release, run locally: backend 122 passed; AI rules 11 passed;
-web unit 4 passed; end-to-end 7 passed (including the live AI-detection test). CI runs all four
-suites on every pull request to `main`.
+Results at the v1.2.0 release, run locally: backend 180 passed (including
+`test_tenant_isolation.py`, which checks that one organisation never sees another's data); web
+unit 12 passed; desktop 8 passed, plus an end-to-end run of the desktop app against a live API.
+The AI rules (11) and end-to-end (7) suites were last run at v1.0.0. CI runs the backend, AI
+rules, web unit and end-to-end suites on every pull request to `main`.
 
 ## Linting and type checking
 
@@ -317,6 +366,7 @@ suites on every pull request to `main`.
 | Workflow | Trigger | What it does |
 |---|---|---|
 | [`ci.yml`](.github/workflows/ci.yml) | Push and pull request to `main` | Python 3.12 and Node 22: ruff, mypy, `tsc`, production build; PostgreSQL service, migrations, seed, API tests, AI rules tests, Jest, Playwright; Docker builds of the backend, frontend and AI images |
+| [`desktop-release.yml`](.github/workflows/desktop-release.yml) | Push of a `v*` tag, manual | Builds the desktop app on Windows, macOS and Linux and publishes the installers and update files as a GitHub Release |
 | [`deploy.yml`](.github/workflows/deploy.yml) | Push to `main`, manual | Builds and pushes images to Amazon ECR and rolls them out on EC2 through SSM. Skipped until the `AWS_ROLE_ARN` repository variable is set |
 
 ## Deployment
@@ -362,11 +412,18 @@ More symptoms and fixes: [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
 - Short-lived JWT access tokens with rotating, revocable refresh tokens stored hashed. Sign-in
   and password reset are rate limited, and reset links are single-use.
 - Role-based access control on every endpoint. Only super admins can create or promote super
-  admins. Public sign-up is disabled by default.
+  admins, or change an organisation's plan and limits. Public sign-up is disabled by default.
+- Every endpoint is scoped to the caller's organisation: alerts, events, incidents, cameras,
+  recordings, evidence images, reports and exports, audit logs and compliance records. The
+  backend tests check this against a second organisation.
 - The AI engine uses a dedicated service token. Live updates require a signed-in, active user
   and are delivered only to users of the same organisation.
 - Uploaded file names are checked against path traversal; webhook URLs to private networks are
   refused.
+- Camera usernames and passwords in stream URLs are never returned to the web, desktop or mobile
+  app, nor written to the audit log. Stream URLs must be `rtsp`, `rtsps`, `http` or `https` and
+  may not point at the server itself or at cloud-metadata addresses.
+- Access tokens in URLs work only on media routes, and nginx does not log query strings.
 - The API refuses to start in production with a weak `JWT_SECRET`. Containers run as non-root.
 - Evidence frames are deleted automatically after the retention period set in System Settings.
 
@@ -405,6 +462,9 @@ period that matches their examination rules
   limited to 500 MB per file.
 - **Head-turn and looking-down cues** are implemented but disabled by default. On overhead
   cameras they fire on normal exam behaviour and need per-camera calibration.
+- **Desktop app:** installers are unsigned until a code-signing certificate is configured, and
+  the macOS build must be made on a Mac. On Linux desktops without a keyring the app does not
+  remember the sign-in between restarts.
 - **Mobile app:** push notifications need the college's Expo (EAS) project ID at build time
   (`EAS_PROJECT_ID`, see [Configuration](docs/CONFIGURATION.md#mobile-app-mobileenv)).
 - **Observability:** Sentry and OpenTelemetry are off unless `SENTRY_DSN` or `ENABLE_TRACING`
@@ -420,6 +480,7 @@ period that matches their examination rules
 
 | Document | Contents |
 |---|---|
+| [INSTALL.md](INSTALL.md) | All installations in one page: college server, Windows, Ubuntu, desktop app, releases |
 | [SETUP.md](SETUP.md) | Installation, first-time configuration, verification, development setup |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Components, data flow, detection pipeline, data model |
 | [docs/CONFIGURATION.md](docs/CONFIGURATION.md) | Every environment variable and the AI engine configuration |
@@ -427,6 +488,7 @@ period that matches their examination rules
 | [docs/DEPLOY_ONPREM.md](docs/DEPLOY_ONPREM.md) | On-premise operations, backups, security checklist, privacy |
 | [docs/DEPLOY_AWS.md](docs/DEPLOY_AWS.md) | AWS deployment |
 | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | Symptoms and fixes |
+| [desktop/README.md](desktop/README.md) | Desktop app: building, first run, signing |
 | [ai/README.md](ai/README.md) | AI engine, accuracy, retraining |
 | [ai/training/README.md](ai/training/README.md) | Training data, settings and evaluation protocol |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Development workflow and conventions |

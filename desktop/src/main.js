@@ -21,6 +21,7 @@ const {
   shell,
 } = require('electron');
 const { createConfigStore, createSecureStore } = require('./storage');
+const { setupAutoUpdates } = require('./updater');
 const {
   APP_HOST,
   APP_ORIGIN,
@@ -58,6 +59,8 @@ let tray = null;
 let quitting = false;
 let unreadCount = 0;
 let toldAboutTray = false;
+let pendingUpdate = null; // { version } once an update has been downloaded
+let updater = { installNow: () => undefined };
 const liveNotifications = new Set(); // keep references so Windows does not drop click handlers
 
 const serverUrl = () => config.get('serverUrl');
@@ -238,6 +241,12 @@ function updateTray() {
     { label: serverUrl() ? `Server: ${serverUrl()}` : 'No server set', enabled: false },
     { label: 'Change server…', click: () => openSetup() },
     { type: 'separator' },
+    ...(pendingUpdate
+      ? [{
+          label: `Restart to update to ${pendingUpdate.version}`,
+          click: () => { quitting = true; updater.installNow(); },
+        }, { type: 'separator' }]
+      : [{ label: `Version ${app.getVersion()}`, enabled: false }, { type: 'separator' }]),
     { label: 'Quit ClassroomGuard', click: () => { quitting = true; app.quit(); } },
   ];
   tray.setContextMenu(Menu.buildFromTemplate(template));
@@ -396,6 +405,14 @@ app.whenReady().then(() => {
   tray = new Tray(trayImage());
   tray.on('click', () => showMain());
   updateTray();
+
+  updater = setupAutoUpdates({
+    icon: windowIcon(),
+    onStateChange: (state) => {
+      pendingUpdate = state.ready ? { version: state.version } : null;
+      updateTray();
+    },
+  });
 
   if (serverUrl()) {
     createMainWindow();

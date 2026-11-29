@@ -229,6 +229,8 @@ Demo accounts created by `seed_users` (never run this on a production server):
 
 AI engine and model training: [ai/README.md](ai/README.md). Mobile app: copy
 `mobile/.env.example` to `mobile/.env`, set the server address, then `cd mobile && npm install && npx expo start`.
+Desktop app: with the API and web app running, `cd desktop && npm install && npm start`, then
+enter `http://localhost:8000` as the server address (details in [desktop/README.md](desktop/README.md)).
 
 ### Running the tests
 
