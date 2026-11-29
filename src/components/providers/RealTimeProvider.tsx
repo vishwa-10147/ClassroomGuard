@@ -1,5 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, useCallback, type ReactNode } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useWebSocket } from '@/hooks/useWebSocket';
+import { desktop } from '@/services/desktop/bridge';
 import { useNotificationStore } from '@/stores/notificationStore';
 import type { Alert } from '@/types/alert.types';
 import type { RecordingUpdate } from '@/types/recording.types';
@@ -57,6 +59,14 @@ export function RealTimeProvider({ children }: { children: ReactNode }) {
   const [lastRecordingUpdate, setLastRecordingUpdate] = useState<RecordingUpdate | null>(null);
   const [recordingTick, setRecordingTick] = useState(0);
   const addAlertFromWebSocket = useNotificationStore((s) => s.addAlertFromWebSocket);
+  const unreadCount = useNotificationStore((s) => s.unreadCount);
+  const navigate = useNavigate();
+
+  // Desktop app: tray badge follows the unread count; notification clicks open the page
+  useEffect(() => {
+    desktop?.setUnreadCount(unreadCount);
+  }, [unreadCount]);
+  useEffect(() => desktop?.onNavigate((path) => navigate(path)), [navigate]);
 
   const handleMessage = useCallback(
     (data: any) => {
@@ -69,6 +79,12 @@ export function RealTimeProvider({ children }: { children: ReactNode }) {
         const alert: Alert = data.payload;
         setLastAlert(alert);
         addAlertFromWebSocket(alert);
+        desktop?.notifyAlert({
+          id: String(alert.id),
+          title: alert.title || 'New alert',
+          body: alert.description || '',
+          severity: alert.severity,
+        });
         setAlertTick((t) => t + 1);
       }
 

@@ -8,10 +8,28 @@ from backend.app.schemas.audit_log import (
     AuditLogResponse,
 )
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter(prefix="/api/v1/audit-logs", tags=["Audit Logs"])
+
+
+def _org_scope(user: User) -> tuple:
+    """Super admins see every organisation's log; everyone else sees only their own.
+
+    Rows written before audit entries carried an organisation are matched through their user.
+    """
+    if user.role == "super_admin":
+        return ()
+    if not user.organization_id:
+        return (AuditLog.id.is_(None),)
+    org_users = select(User.id).where(User.organization_id == user.organization_id)
+    return (
+        or_(
+            AuditLog.organization_id == user.organization_id,
+            and_(AuditLog.organization_id.is_(None), AuditLog.user_id.in_(org_users)),
+        ),
+    )
 
 
 @router.get("", response_model=list[AuditLogResponse])
@@ -27,7 +45,7 @@ async def list_audit_logs(
     _user: User = Depends(require_permission("audit_logs:read")),
     db: AsyncSession = Depends(get_db),
 ):
-    query = select(AuditLog).order_by(AuditLog.timestamp.desc())
+    query = select(AuditLog).where(*_org_scope(_user)).order_by(AuditLog.timestamp.desc())
 
     if user_id:
         query = query.where(AuditLog.user_id == user_id)
@@ -52,7 +70,7 @@ async def audit_log_count(
     _user: User = Depends(require_permission("audit_logs:read")),
     db: AsyncSession = Depends(get_db),
 ):
-    total = await db.scalar(select(func.count()).select_from(AuditLog))
+    total = await db.scalar(select(func.count()).select_from(AuditLog).where(*_org_scope(_user)))
     return {"total": total or 0}
 
 
@@ -70,6 +88,7 @@ async def create_audit_log(
         resource_id=body.resource_id,
         details=body.details,
         ip_address=body.ip_address,
+        organization_id=_user.organization_id,
     )
     db.add(log)
     await db.commit()

@@ -1,0 +1,47 @@
+# ClassroomGuard desktop app
+
+The desktop app shows the **same React app as the website** and talks to the **same server**, so
+people sign in with the same account and see the same data in both. You can run the website and
+the desktop app at the same time.
+
+What the desktop app adds:
+
+- **Native pop-up alerts** (with sound) when the AI raises an alert, even when the window is
+  minimised or closed.
+- **Tray icon** with the number of unread alerts; it turns red when something needs attention.
+- **Keeps running in the tray** when the window is closed, and can **start when you log in**
+  (tray menu → *Start when I log in*; Windows and macOS).
+- **Sign-in tokens are stored encrypted** by the operating system (DPAPI on Windows, Keychain on
+  macOS, libsecret on Linux) instead of browser storage.
+
+## How it works
+
+- The web app is bundled into the desktop app and served from its own `app://classroomguard`
+  origin. Requests to `/api/...` are forwarded by the app to the server chosen on first run.
+- Live alerts use the same WebSocket as the website. The server accepts the desktop app's origin
+  through `DESKTOP_APP_ORIGIN` (default `app://classroomguard`; set it empty to refuse the app).
+- The page has no Node.js access. It may only load the bundled app; links to other sites open in
+  the normal browser.
+
+## Build and run (on the machine you build for)
+
+```bash
+cd desktop
+npm install
+npm start           # builds the web app (repository root) and opens the desktop app
+npm run dist:win    # Windows installer  -> desktop/release/ClassroomGuard Setup 1.1.0.exe
+npm run dist:mac    # macOS .dmg (must be built on a Mac)
+npm run dist:linux  # Linux AppImage and .deb
+npm run check       # syntax checks and unit tests
+```
+
+On first run the app asks for the server address, the same one you type into the browser
+(for example `https://classroomguard.college.edu`). Change it later from the tray menu →
+*Change server…*; changing the server signs you out.
+
+## Before giving it to a college
+
+- **Code signing.** Unsigned builds show a Windows SmartScreen / macOS Gatekeeper warning. Add a
+  code-signing certificate to electron-builder (`win.certificateFile` or the `CSC_LINK` setting;
+  for macOS an Apple Developer ID and notarisation).
+- **Use https://** for the server. The app warns when the address is plain http://.

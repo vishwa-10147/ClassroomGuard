@@ -12,9 +12,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 def get_client_ip(request: Request | None) -> str | None:
     if request is None:
         return None
-    forwarded = request.headers.get("x-forwarded-for")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
+    # Not X-Forwarded-For: its first entry is whatever the client sent. uvicorn --proxy-headers
+    # already puts the real address in request.client when the request came through a trusted proxy.
     if request.client:
         return request.client.host
     return None
@@ -70,6 +69,7 @@ async def log_audit(
         details="; ".join(detail_parts) if detail_parts else None,
         ip_address=ip_address,
         user_agent=user_agent,
+        organization_id=user.organization_id if user else None,
     )
 
     db.add(log)

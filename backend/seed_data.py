@@ -1,8 +1,12 @@
 import asyncio
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
+from backend.app.core.config import settings
 from backend.app.core.database import AsyncSessionLocal, init_db
+from backend.app.core.security import hash_password
 from backend.app.models.alert import Alert
+from backend.app.models.audit_log import AuditLog
 from backend.app.models.camera import Camera
 from backend.app.models.classroom import Classroom
 from backend.app.models.detection_event import DetectionEvent
@@ -11,6 +15,20 @@ from backend.app.models.organization import Organization
 from backend.app.models.recording import Recording
 from backend.app.models.user import User
 from sqlalchemy import select
+
+# Admin of the second organisation; tests use it to check that tenants stay apart
+OTHER_ADMIN = {"email": "other.admin@classguard.dev", "password": "Other@12345"}
+OTHER_EVIDENCE_FILE = "other_college_cam9_evidence.jpg"
+# Smallest valid JPEG (1x1 px)
+_TINY_JPEG = bytes.fromhex(
+    "ffd8ffe000104a46494600010100000100010000ffdb004300080606070605080707070909080a0c140d0c0b0b0c1912130f"
+    "141d1a1f1e1d1a1c1c20242e2720222c231c1c2837292c30313434341f27393d38323c2e333432ffc0000b080001000101"
+    "011100ffc4001f0000010501010101010100000000000000000102030405060708090a0bffc400b5100002010303020403"
+    "050504040000017d01020300041105122131410613516107227114328191a1082342b1c11552d1f02433627282090a1617"
+    "18191a25262728292a3435363738393a434445464748494a535455565758595a636465666768696a737475767778797a83"
+    "8485868788898a92939495969798999aa2a3a4a5a6a7a8a9aab2b3b4b5b6b7b8b9bac2c3c4c5c6c7c8c9cad2d3d4d5d6d7"
+    "d8d9dae1e2e3e4e5e6e7e8e9eaf1f2f3f4f5f6f7f8f9faffda0008010100003f00fbd3ffd9"
+)
 
 CLASSROOMS = [
     {
@@ -225,7 +243,42 @@ async def seed_data():
             duration=0, file_size=0, processing_state="completed", processing_progress=100,
             current_frame=0, total_frames=0, organization_id="org-other-001",
         ))
+        db.add(User(
+            id="usr-other-admin", name="Other College Admin", email=OTHER_ADMIN["email"],
+            password_hash=hash_password(OTHER_ADMIN["password"]), role="admin", status="active",
+            is_active=True, organization_id="org-other-001",
+        ))
+        db.add(Classroom(
+            id="cls-other-001", name="Other college hall", building="Main", floor=1,
+            room_number="1", total_seats=10, organization_id="org-other-001",
+        ))
         await db.flush()
+        db.add(Camera(
+            id="cam-other-001", name="Other college camera", camera_id="other-cam-001",
+            classroom_id="cls-other-001", status="online", fps=0, resolution="1920x1080",
+            ai_processing=False, stream_url="rtsp://otheradmin:other-secret@10.9.9.9/live",
+            organization_id="org-other-001",
+        ))
+        await db.flush()
+        db.add(DetectionEvent(
+            id="evt-other-001", event_type="PHONE_USAGE", severity="high", classroom_id="cls-other-001",
+            camera_id="cam-other-001", confidence=0.9,
+            metadata_json={"message": "Other college detection", "evidence_path": f"storage/evidence/{OTHER_EVIDENCE_FILE}"},
+            timestamp=now - timedelta(hours=1), organization_id="org-other-001",
+        ))
+        db.add(Alert(
+            id="alt-other-001", title="Other college alert", description="Must stay invisible",
+            severity="high", status="active", classroom_id="cls-other-001", camera_id="cam-other-001",
+            organization_id="org-other-001",
+        ))
+        db.add(AuditLog(
+            user_id="usr-other-admin", user_name="Other College Admin", action="login",
+            resource_type="auth", details="other-college-audit-marker", organization_id="org-other-001",
+        ))
+        await db.flush()
+        evidence_dir = Path(settings.storage_path) / "evidence"
+        evidence_dir.mkdir(parents=True, exist_ok=True)
+        (evidence_dir / OTHER_EVIDENCE_FILE).write_bytes(_TINY_JPEG)
         print("  [created] isolation fixtures for a second organisation")
 
         await db.commit()

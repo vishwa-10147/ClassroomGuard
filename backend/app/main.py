@@ -11,7 +11,7 @@ from backend.app.core.security import decode_access_token
 from backend.app.core.security_headers import SecurityHeadersMiddleware
 from backend.app.core.websocket import manager
 from backend.app.middleware.metrics import MetricsMiddleware
-from fastapi import Depends, FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import Depends, FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -85,7 +85,12 @@ from backend.app.api.cameras import router as cameras_router
 from backend.app.api.classrooms import router as classrooms_router
 from backend.app.api.compliance import router as compliance_router
 from backend.app.api.dashboard import router as dashboard_router
-from backend.app.api.dependencies import get_db, require_permission_or_service
+from backend.app.api.dependencies import (
+    get_current_user,
+    get_db,
+    require_permission_or_service,
+    require_service,
+)
 from backend.app.api.events import router as events_router
 from backend.app.api.evidence import router as evidence_router
 from backend.app.api.health import router as health_router
@@ -158,7 +163,7 @@ AI_OFFLINE_AFTER_S = 90
 @app.post("/api/v1/ai/heartbeat", status_code=204)
 async def ai_heartbeat(
     body: dict,
-    _caller=Depends(require_permission_or_service("alerts:write")),
+    _service=Depends(require_service),
     db: AsyncSession = Depends(get_db),
 ):
     """Called by each AI engine every 30 s: engine liveness plus each camera's video status."""
@@ -184,7 +189,7 @@ async def ai_heartbeat(
 
 
 @app.get("/api/v1/status")
-async def api_status():
+async def api_status(_user: User = Depends(get_current_user)):
     database_status = await check_database()
     now = time.time()
     engines = [
@@ -212,7 +217,8 @@ async def websocket_endpoint(
         if payload.get("type") != "access" or not payload.get("sub") or not payload.get("organization_id"):
             raise ValueError("invalid token")
         origin = websocket.headers.get("origin")
-        if origin and origin not in settings.allowed_origins:
+        allowed_ws_origins = [*settings.allowed_origins, *filter(None, [settings.desktop_app_origin])]
+        if origin and origin not in allowed_ws_origins:
             raise ValueError("invalid origin")
         user = (await db.execute(
             select(User).where(
@@ -243,7 +249,21 @@ async def websocket_endpoint(
 
 
 @app.post("/api/v1/ws/broadcast")
-async def ws_broadcast(message: dict, _caller=Depends(require_permission_or_service("alerts:write"))):
-    """Internal endpoint — broadcast a message to all connected WebSocket clients."""
-    await manager.broadcast(message)
-    return {"delivered": len(manager.active_connections)}
+async def ws_broadcast(
+    message: dict,
+    organization_id: str | None = Query(None, alias="organizationId"),
+    _caller=Depends(require_permission_or_service("alerts:write")),
+):
+    """Broadcast a message to one organisation's connected WebSocket clients.
+
+    Staff can only reach their own organisation; the AI service must name the organisation.
+    """
+    target = _caller.organization_id if _caller is not None else organization_id
+    if not target:
+        raise HTTPException(status_code=422, detail="organizationId is required")
+    await manager.broadcast(message, target)
+    delivered = sum(
+        1 for conn in manager.active_connections
+        if getattr(getattr(conn, "state", None), "organization_id", None) == target
+    )
+    return {"delivered": delivered}

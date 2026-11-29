@@ -90,9 +90,8 @@ async def create_user(
     db: AsyncSession = Depends(get_db),
 ):
     _guard_user_change(current_user, new_role=user_data.role)
-    existing = await db.execute(
-        select(User).where(User.email == user_data.email, *_user_scope(current_user))
-    )
+    # Emails are unique across the whole install (login looks them up globally)
+    existing = await db.execute(select(User).where(User.email == user_data.email))
 
     if existing.scalar_one_or_none():
         raise HTTPException(
@@ -155,7 +154,6 @@ async def update_user(
             select(User).where(
                 User.email == updates["email"],
                 User.id != user_id,
-                *_user_scope(current_user),
             )
         )
 
@@ -209,7 +207,7 @@ async def put_user(
     if "email" in updates:
         existing = await db.execute(
             select(User).where(
-                User.email == updates["email"], User.id != user_id, *_user_scope(current_user)
+                User.email == updates["email"], User.id != user_id
             )
         )
         if existing.scalar_one_or_none():

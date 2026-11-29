@@ -1,5 +1,6 @@
 import { apiClient } from './client';
 import type { Recording } from '@/types/recording.types';
+import { tokenStorage } from '@/services/auth/tokenStorage';
 
 export interface RecordingFilters {
   cameraId?: string;
@@ -70,7 +71,7 @@ export const recordingService = {
   /** URL for <video> playback or a download link (the token travels as ?token=). */
   fileUrl: (id: string, download = false): string => {
     const base = apiClient.defaults.baseURL ?? '/api/v1';
-    const token = encodeURIComponent(localStorage.getItem('token') ?? '');
+    const token = encodeURIComponent(tokenStorage.getAccessToken() ?? '');
     return `${base}/recordings/${id}/file?token=${token}${download ? '&download=true' : ''}`;
   },
 };

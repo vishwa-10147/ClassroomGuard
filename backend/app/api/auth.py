@@ -32,6 +32,7 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 RESET_TOKEN_HOURS = 1
+_DUMMY_HASH = hash_password(secrets.token_urlsafe(16))
 
 
 def _hash_reset_token(token: str) -> str:
@@ -144,10 +145,9 @@ async def login(
 
     user = result.scalar_one_or_none()
 
-    if user is None or not verify_password(
-        login_data.password,
-        user.password_hash,
-    ):
+    # Hash something even for an unknown email, so response time does not reveal which accounts exist
+    password_ok = verify_password(login_data.password, user.password_hash if user else _DUMMY_HASH)
+    if user is None or not password_ok:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password",

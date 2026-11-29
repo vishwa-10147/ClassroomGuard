@@ -67,7 +67,8 @@ async def test_health(client: AsyncClient):
 
 @pytest.mark.asyncio
 async def test_api_status(client: AsyncClient):
-    resp = await client.get("/api/v1/status")
+    data = await login(client, "viewer@classguard.dev", "Viewer@12345")
+    resp = await client.get("/api/v1/status", headers=auth_header(data["access_token"]))
     assert resp.status_code == 200
     data = resp.json()
     assert data["status"] == "online"
@@ -93,7 +94,8 @@ async def test_reset_password_rejects_invalid_token(client: AsyncClient):
 
 @pytest.mark.asyncio
 async def test_ai_status_reports_engines(client: AsyncClient):
-    resp = await client.get("/api/v1/status")
+    data = await login(client, "viewer@classguard.dev", "Viewer@12345")
+    resp = await client.get("/api/v1/status", headers=auth_header(data["access_token"]))
     assert resp.status_code == 200
     assert resp.json()["ai"] in ("online", "offline")
 

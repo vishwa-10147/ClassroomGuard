@@ -7,6 +7,7 @@ import numpy as np
 from backend.app.api.dependencies import get_db, require_permission, require_permission_or_service
 from backend.app.core.audit import log_audit
 from backend.app.core.limits import check_camera_limit
+from backend.app.core.stream_url import mask_stream_url, validate_stream_url
 from backend.app.models.camera import Camera
 from backend.app.models.classroom import Classroom
 from backend.app.models.organization import Organization
@@ -28,6 +29,13 @@ router = APIRouter(
 )
 
 
+def _present(camera: Camera) -> CameraResponse:
+    """What staff see: the stream URL without the camera's username and password."""
+    response = CameraResponse.model_validate(camera)
+    response.stream_url = mask_stream_url(camera.stream_url)
+    return response
+
+
 @router.get(
     "",
     response_model=list[CameraResponse],
@@ -43,7 +51,7 @@ async def list_cameras(
         raise HTTPException(status_code=403, detail="User is not associated with an organization")
     query = select(Camera).where(Camera.organization_id == org_id)
     result = await db.execute(query.order_by(Camera.name))
-    return result.scalars().all()
+    return [_present(camera) for camera in result.scalars().all()]
 
 
 @router.get(
@@ -77,7 +85,8 @@ async def get_camera(
     if current_user is not None and (not org_id or camera.organization_id != org_id):
         raise HTTPException(status_code=404, detail="Camera not found")
 
-    return camera
+    # The AI service needs the full URL to connect; staff get it masked
+    return camera if current_user is None else _present(camera)
 
 
 @router.post(
@@ -125,11 +134,9 @@ async def create_camera(
             detail="Classroom not found",
         )
 
+    # Camera IDs are unique across the whole install (the AI config refers to them)
     existing_result = await db.execute(
-        select(Camera).where(
-            Camera.camera_id == camera_data.camera_id,
-            Camera.organization_id == org_id,
-        )
+        select(Camera).where(Camera.camera_id == camera_data.camera_id)
     )
 
     existing_camera = existing_result.scalar_one_or_none()
@@ -163,7 +170,7 @@ async def create_camera(
     await db.commit()
     await db.refresh(camera)
 
-    return camera
+    return _present(camera)
 
 
 @router.patch(
@@ -195,6 +202,9 @@ async def update_camera(
         )
 
     updates = camera_data.model_dump(exclude_unset=True)
+    # The edit form sends back the masked URL it was shown; that means "unchanged"
+    if "stream_url" in updates and updates["stream_url"] and updates["stream_url"] == mask_stream_url(camera.stream_url):
+        del updates["stream_url"]
     if "zones" in updates:
         labels = [z["label"].strip().lower() for z in updates["zones"] or [] if z["type"] == "seat"]
         if len(labels) != len(set(labels)):
@@ -219,7 +229,7 @@ async def update_camera(
             )
 
     old_data = {
-        "name": camera.name, "status": camera.status, "stream_url": camera.stream_url,
+        "name": camera.name, "status": camera.status, "stream_url": mask_stream_url(camera.stream_url),
         "zones": len(camera.zones or []),
     }
 
@@ -232,13 +242,17 @@ async def update_camera(
         db, current_user, "update", "camera",
         resource_id=camera_id,
         old_value=old_data,
-        new_value=updates,
+        new_value={
+            **updates,
+            **({"stream_url": mask_stream_url(updates["stream_url"])} if updates.get("stream_url") else {}),
+        },
         request=request,
     )
     await db.commit()
     await db.refresh(camera)
 
-    return camera
+    return _present(camera)
+
 
 @router.post(
     "/{camera_id}/test",
@@ -315,6 +329,10 @@ CAPTURE_TIMEOUT_MS = 5000
 
 def _open_capture(stream_url: str) -> cv2.VideoCapture:
     """Open a stream with bounded connect/read timeouts (an offline camera must not hang a request)."""
+    try:
+        validate_stream_url(stream_url, resolve=True)
+    except ValueError:
+        return cv2.VideoCapture()  # never opened: callers report the camera as offline
     cap = cv2.VideoCapture(
         stream_url,
         cv2.CAP_FFMPEG,

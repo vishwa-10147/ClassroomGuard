@@ -1,0 +1,62 @@
+{
+  "name": "classroomguard-desktop",
+  "productName": "ClassroomGuard",
+  "version": "1.1.0",
+  "description": "ClassroomGuard desktop app: live exam alerts in the system tray",
+  "main": "src/main.js",
+  "private": true,
+  "author": "ClassroomGuard",
+  "license": "UNLICENSED",
+  "scripts": {
+    "build:web": "node scripts/build-web.js",
+    "start": "npm run build:web && electron .",
+    "check": "node --check src/main.js && node --check src/preload.js && node --check src/setup-preload.js && node --check src/storage.js && node --check src/proxy.js && node --check src/setup.js && node --test",
+    "dist:win": "npm run build:web && electron-builder --win",
+    "dist:mac": "npm run build:web && electron-builder --mac",
+    "dist:linux": "npm run build:web && electron-builder --linux"
+  },
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "dev.classroomguard.desktop",
+    "productName": "ClassroomGuard",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "src/**/*",
+      "assets/**/*",
+      "web/**/*",
+      "package.json"
+    ],
+    "icon": "assets/icon.png",
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "category": "public.app-category.education"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Education",
+      "syncDesktopName": true
+    },
+    "publish": null
+  },
+  "desktopName": "classroomguard.desktop"
+}

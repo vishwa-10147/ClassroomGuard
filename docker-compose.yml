@@ -22,6 +22,7 @@ x-backend-env: &backend-env
   DEBUG: "false"
   FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
   ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-["http://localhost:3000"]}
+  DESKTOP_APP_ORIGIN: ${DESKTOP_APP_ORIGIN-app://classroomguard}
   STORAGE_PATH: /app/storage
   USE_REDIS: "true"
   REDIS_URL: ${REDIS_URL:-redis://:${REDIS_PASSWORD:-}@redis:6379/0}

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'" />
+  <title>Connect to ClassroomGuard</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: Inter, "Segoe UI", system-ui, sans-serif; background: #0A0E14; color: #E6EDF3; }
+    main { padding: 36px 40px; }
+    img { width: 56px; height: 56px; border-radius: 12px; }
+    h1 { font-size: 21px; margin: 18px 0 6px; }
+    p { color: #8B949E; font-size: 14px; line-height: 1.5; margin: 0 0 22px; }
+    label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 8px; }
+    input { width: 100%; padding: 11px 12px; font-size: 15px; border-radius: 8px; border: 1px solid #30363D; background: #161B22; color: inherit; }
+    input:focus { outline: 2px solid #3B82F6; border-color: transparent; }
+    .hint { font-size: 12px; color: #8B949E; margin-top: 8px; }
+    .row { display: flex; gap: 10px; margin-top: 22px; }
+    button { flex: 1; padding: 11px; font-size: 14px; font-weight: 600; border-radius: 8px; border: 1px solid #30363D; background: #161B22; color: inherit; cursor: pointer; }
+    button.primary { background: #3B82F6; border-color: #3B82F6; color: #fff; }
+    button:disabled { opacity: .6; cursor: default; }
+    #message { min-height: 44px; margin-top: 18px; font-size: 13px; line-height: 1.45; }
+    .ok { color: #3FB950; } .warn { color: #D29922; } .error { color: #F85149; }
+  </style>
+</head>
+<body>
+  <main>
+    <img src="../assets/icon.png" alt="" />
+    <h1>Connect to your ClassroomGuard server</h1>
+    <p>Enter the same address you use for the ClassroomGuard website. You will sign in with your usual account.</p>
+    <form id="form">
+      <label for="url">Server address</label>
+      <input id="url" type="text" placeholder="classroomguard.college.edu" autocomplete="url" spellcheck="false" autofocus />
+      <div class="hint">For example https://classroomguard.college.edu or https://10.0.5.20</div>
+      <div class="row">
+        <button type="button" id="test">Test connection</button>
+        <button type="submit" id="save" class="primary">Connect</button>
+      </div>
+    </form>
+    <div id="message" role="status"></div>
+  </main>
+  <script src="setup.js"></script>
+</body>
+</html>

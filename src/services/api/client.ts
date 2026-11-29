@@ -1,6 +1,7 @@
 import axios, { type InternalAxiosRequestConfig } from 'axios';
 import { useAuthStore } from '@/stores/authStore';
 import { useToastStore } from '@/stores/toastStore';
+import { tokenStorage } from '@/services/auth/tokenStorage';
 
 export const apiClient = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || '/api/v1',
@@ -11,13 +12,12 @@ export const apiClient = axios.create({
 let refreshInFlight: Promise<string | null> | null = null;
 
 function refreshAccessToken(): Promise<string | null> {
-  const refreshToken = localStorage.getItem('refresh_token');
+  const refreshToken = tokenStorage.getRefreshToken();
   if (!refreshToken) return Promise.resolve(null);
   refreshInFlight ??= axios
     .post(`${apiClient.defaults.baseURL}/auth/refresh`, { refresh_token: refreshToken })
     .then((res) => {
-      localStorage.setItem('token', res.data.access_token);
-      localStorage.setItem('refresh_token', res.data.refresh_token);
+      tokenStorage.setTokens(res.data.access_token, res.data.refresh_token);
       return res.data.access_token as string;
     })
     .catch(() => null)
@@ -29,7 +29,7 @@ function refreshAccessToken(): Promise<string | null> {
 
 apiClient.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem('token');
+    const token = tokenStorage.getAccessToken();
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }

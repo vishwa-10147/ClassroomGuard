@@ -25,6 +25,9 @@ class Settings(BaseSettings):
 
     frontend_url: str = "http://localhost:3000"  # base URL used in password-reset links
     allowed_origins: list[str] = ["http://localhost:3000", "http://localhost:5173"]
+    # Origin of the desktop app (desktop/ folder). It calls the API from its main process, so only
+    # its live-alert WebSocket carries this origin. Set empty to refuse the desktop app.
+    desktop_app_origin: str = "app://classroomguard"
     storage_path: str = "./storage"
 
     # Outgoing email (password resets, alert emails). Empty SMTP_HOST = log only, nothing sent.

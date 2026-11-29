@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { apiClient } from '@/services/api/client';
+import { tokenStorage } from '@/services/auth/tokenStorage';
 
 /**
  * Load an image from a protected API endpoint.
@@ -36,6 +37,6 @@ export function useAuthedImage(path: string | null, refreshKey: unknown = 0) {
 
 /** URL for an MJPEG stream; streams cannot use headers, so the token goes in the query. */
 export function authedStreamUrl(path: string): string {
-  const token = localStorage.getItem('token') ?? '';
+  const token = tokenStorage.getAccessToken() ?? '';
   return `/api/v1${path}?token=${encodeURIComponent(token)}`;
 }

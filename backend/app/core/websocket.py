@@ -43,16 +43,20 @@ class ConnectionManager:
         await self._direct_broadcast(message, organization_id)
 
     async def _direct_broadcast(self, message: dict, organization_id: str | None = None):
+        if not organization_id:
+            # Every message belongs to one organisation; never fan out to all tenants
+            logger.warning("WebSocket broadcast without an organisation dropped: %s", message.get("type"))
+            return
         dead = []
-        for conn in self.active_connections:
-            if organization_id and getattr(getattr(conn, "state", None), "organization_id", None) != organization_id:
+        for conn in list(self.active_connections):
+            if getattr(getattr(conn, "state", None), "organization_id", None) != organization_id:
                 continue
             try:
                 await conn.send_json(message)
             except Exception:
                 dead.append(conn)
         for d in dead:
-            self.active_connections.remove(d)
+            self.disconnect(d)
 
     async def _get_redis_pub(self):
         if not settings.use_redis:

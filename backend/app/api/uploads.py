@@ -1,5 +1,4 @@
 import uuid
-from datetime import UTC, datetime
 from pathlib import Path
 
 from backend.app.api.dependencies import get_db, require_permission
@@ -165,21 +164,13 @@ async def _require_own_upload(db: AsyncSession, filename: str, user: User) -> No
         raise HTTPException(status_code=404, detail="File not found")
 
 
-@router.post("/video")
+@router.post("/video", status_code=status.HTTP_410_GONE)
 async def upload_video(
-    file: UploadFile,
     _user: User = Depends(require_permission("recordings:write")),
 ):
-    """Store a video without creating a recording. The web app uses POST /api/v1/recordings."""
-    safe_name, written = await save_upload(file)
-    return {
-        "filename": safe_name,
-        "original_name": file.filename,
-        "size_bytes": written,
-        "size_mb": round(written / (1024 * 1024), 2),
-        "content_type": file.content_type,
-        "uploaded_at": datetime.now(UTC).isoformat(),
-    }
+    """Retired: it stored files that belonged to no recording or organisation, so anyone allowed to
+    upload could fill the disk with files no one could see or delete. Use POST /api/v1/recordings."""
+    raise HTTPException(status_code=status.HTTP_410_GONE, detail="Upload videos with POST /api/v1/recordings")
 
 
 @router.get("/video/{filename}")

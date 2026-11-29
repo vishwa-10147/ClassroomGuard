@@ -24,6 +24,17 @@ router = APIRouter(
     tags=["Organizations"],
 )
 
+# Plan and quota fields are the platform operator's to set, not the tenant's
+SUPER_ADMIN_ONLY_FIELDS = {"plan", "max_cameras", "max_users", "is_active"}
+
+
+def _require_own_org(user: User, org_id: str) -> None:
+    """Only a super admin may act on an organisation other than their own."""
+    if user.role == "super_admin":
+        return
+    if not user.organization_id or user.organization_id != org_id:
+        raise HTTPException(status_code=404, detail="Organization not found")
+
 
 @router.post(
     "",
@@ -68,6 +79,7 @@ async def get_organization(
     current_user: User = Depends(require_permission("organizations:read")),
     db: AsyncSession = Depends(get_db),
 ):
+    _require_own_org(current_user, org_id)
     result = await db.execute(
         select(Organization).where(Organization.id == org_id)
     )
@@ -88,6 +100,7 @@ async def update_organization(
     current_user: User = Depends(require_permission("organizations:manage")),
     db: AsyncSession = Depends(get_db),
 ):
+    _require_own_org(current_user, org_id)
     result = await db.execute(
         select(Organization).where(Organization.id == org_id)
     )
@@ -96,6 +109,13 @@ async def update_organization(
         raise HTTPException(status_code=404, detail="Organization not found")
 
     updates = body.model_dump(exclude_unset=True)
+    if current_user.role != "super_admin":
+        blocked = sorted(SUPER_ADMIN_ONLY_FIELDS & updates.keys())
+        if blocked:
+            raise HTTPException(
+                status_code=403,
+                detail=f"Only a super admin can change: {', '.join(blocked)}",
+            )
 
     if "slug" in updates:
         existing = await db.execute(
@@ -132,6 +152,7 @@ async def get_organization_stats(
     current_user: User = Depends(require_permission("organizations:read")),
     db: AsyncSession = Depends(get_db),
 ):
+    _require_own_org(current_user, org_id)
     result = await db.execute(
         select(Organization).where(Organization.id == org_id)
     )
@@ -179,6 +200,7 @@ async def invite_user(
     current_user: User = Depends(require_permission("organizations:manage")),
     db: AsyncSession = Depends(get_db),
 ):
+    _require_own_org(current_user, org_id)
     result = await db.execute(
         select(Organization).where(Organization.id == org_id)
     )

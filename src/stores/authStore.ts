@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { apiClient } from '@/services/api/client';
 import type { AuthUser } from '@/types/user.types';
+import { tokenStorage } from '@/services/auth/tokenStorage';
 
 interface LoginResponse {
   access_token: string;
@@ -31,7 +32,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   isAuthenticated: false,
   // A saved token must be verified before route guards decide anything, otherwise a page
   // refresh or deep link would bounce to /login and lose the requested page
-  isLoading: !!localStorage.getItem('token'),
+  isLoading: !!tokenStorage.getAccessToken(),
 
   login: async (email, password) => {
     set({ isLoading: true });
@@ -47,8 +48,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
       const { access_token, refresh_token, user } = response.data;
 
-      localStorage.setItem('token', access_token);
-      localStorage.setItem('refresh_token', refresh_token);
+      tokenStorage.setTokens(access_token, refresh_token);
 
       const authUser: AuthUser = {
         id: user.id,
@@ -68,7 +68,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         isLoading: false,
       });
     } catch (error) {
-      localStorage.removeItem('token');
+      tokenStorage.clear();
 
       set({
         user: null,
@@ -82,12 +82,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   logout: () => {
     // Revoke the refresh token server-side (best effort; the session ends locally either way)
-    const refreshToken = localStorage.getItem('refresh_token');
-    if (refreshToken && localStorage.getItem('token')) {
+    const refreshToken = tokenStorage.getRefreshToken();
+    if (refreshToken && tokenStorage.getAccessToken()) {
       apiClient.post('/auth/logout', { refresh_token: refreshToken }).catch(() => undefined);
     }
-    localStorage.removeItem('token');
-    localStorage.removeItem('refresh_token');
+    tokenStorage.clear();
 
     set({
       user: null,
@@ -100,7 +99,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     // Just signed in: the session is already verified (re-checking would remount the app shell)
     if (get().isAuthenticated && get().user) return;
 
-    const token = localStorage.getItem('token');
+    const token = tokenStorage.getAccessToken();
 
     if (!token) {
       set({
@@ -139,7 +138,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         isLoading: false,
       });
     } catch {
-      localStorage.removeItem('token');
+      tokenStorage.clearAccessToken();
 
       set({
         user: null,

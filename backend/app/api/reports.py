@@ -7,12 +7,18 @@ from backend.app.models.alert import Alert
 from backend.app.models.camera import Camera
 from backend.app.models.classroom import Classroom
 from backend.app.models.detection_event import DetectionEvent
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter(prefix="/api/v1/reports", tags=["Reports"])
+
+
+def _org_id(user) -> str:
+    if not user.organization_id:
+        raise HTTPException(status_code=403, detail="User is not associated with an organization")
+    return user.organization_id
 
 
 def _period(start_date: str | None, end_date: str | None) -> tuple[datetime, datetime]:
@@ -49,9 +55,14 @@ async def generate_report(
 ):
     """Exam monitoring summary for a period, optionally for one classroom."""
     start, end = _period(start_date, end_date)
+    org_id = _org_id(_user)
 
-    ev_filter = [DetectionEvent.timestamp >= start, DetectionEvent.timestamp < end]
-    al_filter = [Alert.created_at >= start, Alert.created_at < end]
+    ev_filter = [
+        DetectionEvent.organization_id == org_id,
+        DetectionEvent.timestamp >= start,
+        DetectionEvent.timestamp < end,
+    ]
+    al_filter = [Alert.organization_id == org_id, Alert.created_at >= start, Alert.created_at < end]
     if classroom_id:
         ev_filter.append(DetectionEvent.classroom_id == classroom_id)
         al_filter.append(Alert.classroom_id == classroom_id)
@@ -84,7 +95,9 @@ async def generate_report(
         .order_by(func.count(DetectionEvent.id).desc())
     )).all()
 
-    camera_query = select(Camera.status, func.count()).group_by(Camera.status)
+    camera_query = (
+        select(Camera.status, func.count()).where(Camera.organization_id == org_id).group_by(Camera.status)
+    )
     if classroom_id:
         camera_query = camera_query.where(Camera.classroom_id == classroom_id)
     cameras = await _counts(db, camera_query)
@@ -126,7 +139,11 @@ async def export_csv(
         select(DetectionEvent, Classroom.name, Camera.name)
         .join(Classroom, DetectionEvent.classroom_id == Classroom.id, isouter=True)
         .join(Camera, DetectionEvent.camera_id == Camera.id, isouter=True)
-        .where(DetectionEvent.timestamp >= start, DetectionEvent.timestamp < end)
+        .where(
+            DetectionEvent.organization_id == _org_id(_user),
+            DetectionEvent.timestamp >= start,
+            DetectionEvent.timestamp < end,
+        )
         .order_by(DetectionEvent.timestamp.desc())
         .limit(10000)
     )
@@ -161,7 +178,11 @@ async def export_json(
     db: AsyncSession = Depends(get_db),
     _user=Depends(require_permission("reports:read")),
 ):
-    query = select(DetectionEvent).order_by(DetectionEvent.timestamp.desc())
+    query = (
+        select(DetectionEvent)
+        .where(DetectionEvent.organization_id == _org_id(_user))
+        .order_by(DetectionEvent.timestamp.desc())
+    )
     if classroom_id:
         query = query.where(DetectionEvent.classroom_id == classroom_id)
     start, end = _period(start_date, end_date)

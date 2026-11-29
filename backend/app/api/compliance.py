@@ -30,12 +30,47 @@ from backend.app.services.retention_service import (
     get_policies,
 )
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import and_, delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1/compliance", tags=["Compliance"])
+
+
+def _is_super_admin(user: User) -> bool:
+    return user.role == "super_admin"
+
+
+def _org_users(user: User):
+    """Ids of the users in the caller's organisation (subquery)."""
+    return select(User.id).where(User.organization_id == user.organization_id)
+
+
+async def _require_user_in_org(db: AsyncSession, actor: User, user_id: str) -> None:
+    """A tenant's staff may act only on users of their own organisation."""
+    if _is_super_admin(actor):
+        return
+    in_org = await db.scalar(
+        select(func.count()).select_from(User).where(
+            User.id == user_id, User.organization_id == actor.organization_id
+        )
+    )
+    if not actor.organization_id or not in_org:
+        raise HTTPException(status_code=404, detail="User not found")
+
+
+def _compliance_scope(user: User) -> tuple:
+    if _is_super_admin(user):
+        return ()
+    if not user.organization_id:
+        return (ComplianceLog.id.is_(None),)
+    return (
+        or_(
+            ComplianceLog.organization_id == user.organization_id,
+            and_(ComplianceLog.organization_id.is_(None), ComplianceLog.user_id.in_(_org_users(user))),
+        ),
+    )
 
 
 @router.post("/data-request", response_model=DataRequestResponse, status_code=201)
@@ -45,9 +80,12 @@ async def create_data_request(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_permission("audit_logs:read")),
 ):
+    target_user_id = body.user_id or current_user.id
+    await _require_user_in_org(db, current_user, target_user_id)
     entry = ComplianceLog(
         event_type="data_export",
         user_id=current_user.id,
+        organization_id=current_user.organization_id,
         details={
             "target_user_id": body.user_id or current_user.id,
             "request_type": body.request_type,
@@ -61,7 +99,6 @@ async def create_data_request(
 
     try:
         from backend.app.tasks.compliance_tasks import compile_user_data_export
-        target_user_id = body.user_id or current_user.id
         compile_user_data_export.delay(target_user_id, None)
     except Exception:
         logger.warning("Could not dispatch data export task", exc_info=True)
@@ -84,6 +121,7 @@ async def get_data_request_status(
         select(ComplianceLog).where(
             ComplianceLog.id == request_id,
             ComplianceLog.event_type == "data_export",
+            *_compliance_scope(_user),
         )
     )
     entry = result.scalar_one_or_none()
@@ -121,6 +159,7 @@ async def record_consent(
     entry = ComplianceLog(
         event_type="consent_given" if body.granted else "consent_withdrawn",
         user_id=current_user.id,
+        organization_id=current_user.organization_id,
         details={
             "consent_type": body.consent_type,
             "granted": body.granted,
@@ -143,6 +182,8 @@ async def list_consents(
     _user: User = Depends(require_permission("audit_logs:read")),
 ):
     query = select(UserConsent)
+    if not _is_super_admin(_user):
+        query = query.where(UserConsent.user_id.in_(_org_users(_user)))
     if user_id:
         query = query.where(UserConsent.user_id == user_id)
     if consent_type:
@@ -159,9 +200,16 @@ async def erase_user_data(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_permission("users:delete")),
 ):
+    await _require_user_in_org(db, current_user, user_id)
+    if user_id == current_user.id:
+        raise HTTPException(status_code=400, detail="You cannot erase your own account")
+    target_role = await db.scalar(select(User.role).where(User.id == user_id))
+    if target_role == "super_admin" and not _is_super_admin(current_user):
+        raise HTTPException(status_code=403, detail="Only a super admin can erase a super admin")
     entry = ComplianceLog(
         event_type="data_deletion",
         user_id=current_user.id,
+        organization_id=current_user.organization_id,
         resource_type="user",
         resource_id=user_id,
         details={"target_user_id": user_id, "initiated_by": current_user.id},
@@ -204,7 +252,7 @@ async def get_audit_trail(
     db: AsyncSession = Depends(get_db),
     _user: User = Depends(require_permission("audit_logs:read")),
 ):
-    query = select(ComplianceLog)
+    query = select(ComplianceLog).where(*_compliance_scope(_user))
     if event_type:
         query = query.where(ComplianceLog.event_type == event_type)
     if user_id:
@@ -222,19 +270,34 @@ async def get_data_summary(
     db: AsyncSession = Depends(get_db),
     _user: User = Depends(require_permission("settings:read")),
 ):
-    evidence_count = await db.scalar(select(func.count()).select_from(DetectionEvent))
-    recordings_count = await db.scalar(select(func.count()).select_from(Recording))
-    alerts_count = await db.scalar(select(func.count()).select_from(Alert))
-    audit_logs_count = await db.scalar(select(func.count()).select_from(AuditLog))
-    users_count = await db.scalar(select(func.count()).select_from(User))
-    consents_count = await db.scalar(
-        select(func.count()).select_from(UserConsent).where(UserConsent.granted.is_(True))
-    )
+    if not _is_super_admin(_user) and org_id != _user.organization_id:
+        raise HTTPException(status_code=404, detail="Organization not found")
+    org_users = select(User.id).where(User.organization_id == org_id)
 
-    storage_used = 0
-    recordings_result = await db.execute(select(Recording.file_size))
-    for row in recordings_result.all():
-        storage_used += row[0] or 0
+    evidence_count = await db.scalar(
+        select(func.count()).select_from(DetectionEvent).where(DetectionEvent.organization_id == org_id)
+    )
+    recordings_count = await db.scalar(
+        select(func.count()).select_from(Recording).where(Recording.organization_id == org_id)
+    )
+    alerts_count = await db.scalar(select(func.count()).select_from(Alert).where(Alert.organization_id == org_id))
+    audit_logs_count = await db.scalar(
+        select(func.count()).select_from(AuditLog).where(
+            or_(
+                AuditLog.organization_id == org_id,
+                and_(AuditLog.organization_id.is_(None), AuditLog.user_id.in_(org_users)),
+            )
+        )
+    )
+    users_count = await db.scalar(select(func.count()).select_from(User).where(User.organization_id == org_id))
+    consents_count = await db.scalar(
+        select(func.count()).select_from(UserConsent).where(
+            UserConsent.granted.is_(True), UserConsent.user_id.in_(org_users)
+        )
+    )
+    storage_used = await db.scalar(
+        select(func.coalesce(func.sum(Recording.file_size), 0)).where(Recording.organization_id == org_id)
+    ) or 0
 
     return DataSummaryResponse(
         organization_id=org_id,

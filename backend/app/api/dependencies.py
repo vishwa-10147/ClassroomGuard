@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hmac
 import json
+import re
 from collections.abc import AsyncGenerator
 
 from backend.app.core.config import settings
@@ -18,6 +19,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
+# <video>, <img> MJPEG streams and download links cannot send headers, so these GET routes alone
+# accept ?token=. Everywhere else a token in the URL is ignored: URLs end up in logs and history.
+_QUERY_TOKEN_PATHS = re.compile(
+    r"^/api/v1/(recordings/[^/]+/file|cameras/[^/]+/(stream|snapshot)|uploads/(video/)?[^/]+)$"
+)
+
 
 async def get_db() -> AsyncGenerator[AsyncSession, None]:
     async with AsyncSessionLocal() as session:
@@ -32,7 +39,11 @@ async def get_current_user(
     token = None
     if credentials:
         token = credentials.credentials
-    elif "token" in request.query_params:
+    elif (
+        "token" in request.query_params
+        and request.method == "GET"
+        and _QUERY_TOKEN_PATHS.match(request.url.path)
+    ):
         token = request.query_params["token"]
 
     if not token:

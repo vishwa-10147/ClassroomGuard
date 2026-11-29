@@ -1,7 +1,8 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field, model_validator
+from backend.app.core.stream_url import validate_stream_url
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 def _to_camel(s: str) -> str:
@@ -43,6 +44,13 @@ class CameraCreate(BaseModel):
     ai_processing: bool = False
     ai_model: str | None = Field(default=None, max_length=120)
 
+    @field_validator("stream_url")
+    @classmethod
+    def _check_stream_url(cls, value: str | None) -> str | None:
+        if value is None or not value.strip():
+            return None if value is None else ""
+        return validate_stream_url(value)
+
     model_config = {
         "alias_generator": _to_camel,
         "populate_by_name": True,
@@ -61,6 +69,13 @@ class CameraUpdate(BaseModel):
     inference_ms: float | None = Field(default=None, ge=0)
     last_frame_at: datetime | None = None
     zones: list[CameraZone] | None = Field(default=None, max_length=300)
+
+    @field_validator("stream_url")
+    @classmethod
+    def _check_stream_url(cls, value: str | None) -> str | None:
+        if value is None or not value.strip():
+            return None if value is None else ""
+        return validate_stream_url(value)
 
     model_config = {
         "alias_generator": _to_camel,

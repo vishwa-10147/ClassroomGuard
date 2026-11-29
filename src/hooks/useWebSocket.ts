@@ -1,4 +1,6 @@
 import { useEffect, useRef, useCallback } from 'react';
+import { tokenStorage } from '@/services/auth/tokenStorage';
+import { liveSocketUrl } from '@/services/desktop/bridge';
 
 type MessageHandler = (data: any) => void;
 
@@ -7,14 +9,12 @@ export function useWebSocket(onMessage: MessageHandler) {
   const reconnectTimer = useRef<ReturnType<typeof setTimeout>>();
 
   const connect = useCallback(() => {
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const host = window.location.host;
-    const token = localStorage.getItem('token');
+    const token = tokenStorage.getAccessToken();
 
     if (!token) return;
 
     // Browsers cannot set headers on WebSockets, so the API expects the token in the query
-    const url = `${protocol}//${host}/ws?token=${encodeURIComponent(token)}`;
+    const url = liveSocketUrl(token);
     const ws = new WebSocket(url);
     wsRef.current = ws;
 
