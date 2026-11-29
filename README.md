@@ -257,8 +257,9 @@ backend/.venv/bin/uvicorn backend.app.main:app --reload --port 8000
 npm run dev                                                 # web app on http://localhost:3000
 ```
 
-On Windows, set variables with `$env:NAME = "value"` and use `backend\.venv\Scripts\...`;
-`start.cmd` starts the API and web app together. The Vite dev server proxies `/api` and `/ws`
+On Windows, `scripts\start-local.cmd` does all of this in one step (database, API, website,
+optionally the desktop app; see [INSTALL.md](INSTALL.md#2-developer-machine-windows)). To run the
+commands by hand, set variables with `$env:NAME = "value"` and use `backend\.venv\Scripts\...`. The Vite dev server proxies `/api` and `/ws`
 to port 8000. Interactive API documentation is at <http://localhost:8000/docs> when
 `APP_ENV` is not `production`.
 

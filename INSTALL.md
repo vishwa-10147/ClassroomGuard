@@ -73,6 +73,24 @@ Next: certificate, email, classrooms and cameras, exam rules, staff accounts and
 Install **Python 3.12**, **Node.js 22**, **Git** and **Docker Desktop** (WSL 2 backend). A CUDA
 GPU is only needed for the AI engine.
 
+### Quick start: one script
+
+Your PC acts as the server. Double-click **`scripts\start-local.cmd`**, or in PowerShell:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\start-local.ps1            # database, API, website
+powershell -ExecutionPolicy Bypass -File scripts\start-local.ps1 -Desktop   # ...and the desktop app
+powershell -ExecutionPolicy Bypass -File scripts\start-local.ps1 -Stop      # stop everything (data kept)
+```
+
+It starts Docker Desktop if needed, fills in missing secrets in `.env` (never changing values
+that are set), starts PostgreSQL and Redis, installs Python and website packages when they
+change, updates the database, loads demo accounts on the first run, and opens
+<http://localhost:3000>. Local settings (localhost database, development mode) apply only to
+the windows it opens, so `.env` can keep its server values.
+
+### Step by step
+
 Open PowerShell:
 
 ```powershell
