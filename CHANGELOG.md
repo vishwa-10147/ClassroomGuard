@@ -6,6 +6,15 @@ All notable changes to ClassroomGuard are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.2.6] - 2026-11-30
+
+### Documentation
+
+- **Connecting VGA cameras** (`SETUP.md`, section 3.3): how to use cameras behind a DVR/NVR
+  through its built-in RTSP streams (Hikvision, Dahua and CP Plus URLs), and how to bring a
+  camera that only has a VGA output into ClassroomGuard with a USB capture card, MediaMTX and
+  ffmpeg.
+
 ## [1.2.5] - 2026-11-30
 
 ### Security
