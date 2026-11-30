@@ -214,14 +214,16 @@ The desktop app uses the same server and the same accounts as the website.
    (for example `https://classroomguard.college.edu`, or `http://localhost:8000` on a
    developer machine), then sign in with your usual account.
 
-Useful tray menu items: *Start when I log in*, *Change server…*, *Restart to update*.
+Useful tray menu items: *Start when I log in*, *Change server…*, *Download and install update*.
 
 ### Automatic updates
 
-Installed apps check GitHub Releases at start and every 4 hours. A new version downloads in the
-background and installs the **next time the app restarts**. The app never restarts by itself,
-because an exam may be in progress; the tray menu shows **Restart to update to x.y.z** when one
-is ready.
+Installed apps check GitHub Releases at start and every 4 hours. When a new version is out, a
+**download icon** appears in the app's top bar (next to the search box), with a notification and
+a tray menu item. **Click it**: the app downloads the update (showing the percentage), installs
+it and restarts on the new version, with no installer screens. Nothing is downloaded or
+installed until someone clicks, so an exam in progress is never interrupted. If the download
+fails, the icon turns red; click it again to retry.
 
 | | Auto-update |
 |---|---|
@@ -266,7 +268,7 @@ not, so work in progress never reaches the colleges by accident.
      `latest-linux.yml`), as the GitHub Release `v1.2.0`.
 
    Follow it under the repository's **Actions** tab (about 10–15 minutes).
-4. Within 4 hours every installed app downloads it, and installs it on its next restart.
+4. Within 4 hours every installed app shows the download icon; one click installs the update.
 
 A tag that was pushed by mistake: delete it with `git push --delete origin vX.Y.Z` and
 `git tag -d vX.Y.Z`, and delete the release on GitHub.

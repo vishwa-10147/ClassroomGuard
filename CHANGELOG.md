@@ -4,6 +4,22 @@ All notable changes to ClassroomGuard are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.2.3] - 2026-11-30
+
+### Changed
+
+- **Desktop updates are installed on request.** When a new version is published, a download icon
+  appears in the desktop app's top bar (and *Download and install update* in the tray menu). One
+  click downloads the update with a progress indicator, installs it silently and restarts the
+  app on the new version. Nothing is downloaded before that click, so an exam in progress is
+  never interrupted.
+
+### Fixed
+
+- Releases v1.2.1 and v1.2.2 were tagged without changing the version in `package.json`,
+  `desktop/package.json` and `backend/app/main.py`, so the release workflow refused them and the
+  installer still said 1.2.0. This release sets the version in all three.
+
 ## [1.2.0] - 2026-11-29
 
 ### Security
@@ -32,7 +48,8 @@ All notable changes to ClassroomGuard are recorded here. The format follows
   connection through `DESKTOP_APP_ORIGIN` (default `app://classroomguard`).
 - **Automatic desktop updates:** pushing a `v*` tag builds the installers on Windows, macOS and
   Linux (`.github/workflows/desktop-release.yml`) and publishes them as a GitHub Release;
-  installed apps download it and install it on their next restart.
+  installed apps show a download icon in the top bar, and one click downloads the update,
+  installs it and restarts the app on the new version.
 - `INSTALL.md`: every installation on one page (college server, Windows, Ubuntu, desktop app,
   releases).
 - `backend/tests/test_tenant_isolation.py`: checks that one organisation never sees or changes

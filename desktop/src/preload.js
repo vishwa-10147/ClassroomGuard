@@ -35,4 +35,15 @@ contextBridge.exposeInMainWorld('classroomguard', {
     return () => ipcRenderer.removeListener('cg:navigate', listener);
   },
   openServerSettings: () => ipcRenderer.send('cg:open-server-settings'),
+  update: {
+    getState: () => ipcRenderer.sendSync('cg:update-get') || { status: 'idle' },
+    download: () => ipcRenderer.send('cg:update-download'),
+    onChange: (callback) => {
+      const listener = (_event, state) => {
+        if (state && typeof state === 'object') callback(state);
+      };
+      ipcRenderer.on('cg:update-state', listener);
+      return () => ipcRenderer.removeListener('cg:update-state', listener);
+    },
+  },
 });

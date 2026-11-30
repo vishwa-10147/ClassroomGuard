@@ -11,6 +11,16 @@ export interface DesktopAlertNotice {
   severity?: string;
 }
 
+export interface DesktopUpdateState {
+  status: 'idle' | 'available' | 'downloading' | 'installing' | 'error';
+  currentVersion?: string;
+  /** The new version, when one is available */
+  version?: string;
+  /** Download progress, 0-100 */
+  percent?: number;
+  message?: string;
+}
+
 export interface DesktopBridge {
   isDesktop: true;
   platform: string;
@@ -28,6 +38,12 @@ export interface DesktopBridge {
   /** Called with an app path such as "/alerts" when a notification or tray item is clicked */
   onNavigate(callback: (path: string) => void): () => void;
   openServerSettings(): void;
+  /** Updates from GitHub Releases: download() installs the new version and restarts the app */
+  update?: {
+    getState(): DesktopUpdateState;
+    download(): void;
+    onChange(callback: (state: DesktopUpdateState) => void): () => void;
+  };
 }
 
 declare global {

@@ -31,7 +31,7 @@ sudo docker compose logs --tail 100 backend
 | Desktop app: "Could not connect to …" on the first-run screen | The address must be the one staff open in the browser, and the server must be running. On a developer PC that is `http://localhost:8000` after `scripts\start-local.ps1` |
 | Desktop app: signed in, but no pop-up alerts | `DESKTOP_APP_ORIGIN` must be `app://classroomguard` (the default) in the server's `.env`. On Windows, also allow notifications for ClassroomGuard in Settings → System → Notifications |
 | Desktop app: Windows says "Windows protected your PC" | The installer is not code-signed yet. Click **More info → Run anyway**, or sign the builds ([desktop/README.md](../desktop/README.md)) |
-| Desktop app does not update | Updates come from GitHub Releases: the installed version must be lower than the latest release, and the release must contain `latest.yml`. The update installs on the next restart (tray → *Restart to update*) |
+| Desktop app does not show the update icon | Updates come from GitHub Releases: the installed version must be lower than the latest release, and the release must contain `latest.yml`. The app checks at start and every 4 hours; restart it to check now. The app installed by `npm start` from source never updates |
 | No password-reset email | Check `SMTP_*` in `.env` and `sudo docker compose logs backend | grep -i smtp`. With `SMTP_HOST` empty, no email is sent |
 
 ## Cameras and the AI engine

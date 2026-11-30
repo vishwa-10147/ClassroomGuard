@@ -21,7 +21,7 @@ const {
   shell,
 } = require('electron');
 const { createConfigStore, createSecureStore } = require('./storage');
-const { setupAutoUpdates } = require('./updater');
+const { createUpdater } = require('./updater');
 const {
   APP_HOST,
   APP_ORIGIN,
@@ -59,8 +59,8 @@ let tray = null;
 let quitting = false;
 let unreadCount = 0;
 let toldAboutTray = false;
-let pendingUpdate = null; // { version } once an update has been downloaded
-let updater = { installNow: () => undefined };
+let updateState = { status: 'idle' };
+let updater = { getState: () => updateState, download: () => undefined, check: () => undefined };
 const liveNotifications = new Set(); // keep references so Windows does not drop click handlers
 
 const serverUrl = () => config.get('serverUrl');
@@ -241,16 +241,52 @@ function updateTray() {
     { label: serverUrl() ? `Server: ${serverUrl()}` : 'No server set', enabled: false },
     { label: 'Change server…', click: () => openSetup() },
     { type: 'separator' },
-    ...(pendingUpdate
-      ? [{
-          label: `Restart to update to ${pendingUpdate.version}`,
-          click: () => { quitting = true; updater.installNow(); },
-        }, { type: 'separator' }]
-      : [{ label: `Version ${app.getVersion()}`, enabled: false }, { type: 'separator' }]),
+    ...updateMenuItems(),
     { label: 'Quit ClassroomGuard', click: () => { quitting = true; app.quit(); } },
   ];
   tray.setContextMenu(Menu.buildFromTemplate(template));
   if (process.platform === 'darwin' || process.platform === 'linux') app.setBadgeCount(unreadCount);
+}
+
+function updateMenuItems() {
+  const version = `Version ${app.getVersion()}`;
+  switch (updateState.status) {
+    case 'available':
+    case 'error':
+      return [
+        { label: version, enabled: false },
+        { label: `Download and install update ${updateState.version}`, click: () => startUpdate() },
+        { type: 'separator' },
+      ];
+    case 'downloading':
+      return [{ label: `Downloading update ${updateState.version}… ${updateState.percent || 0}%`, enabled: false }, { type: 'separator' }];
+    case 'installing':
+      return [{ label: `Installing update ${updateState.version}…`, enabled: false }, { type: 'separator' }];
+    default:
+      return [{ label: version, enabled: false }, { type: 'separator' }];
+  }
+}
+
+function startUpdate() {
+  updater.download();
+}
+
+function onUpdateState(state) {
+  const previous = updateState.status;
+  updateState = state;
+  if (state.status === 'installing') quitting = true; // let the windows close for the installer
+  if (mainWindow) mainWindow.webContents.send('cg:update-state', state);
+  // Refresh the tray when the state changes, and every 10% while downloading
+  if (previous !== state.status || state.status !== 'downloading' || (state.percent || 0) % 10 === 0) updateTray();
+  if (state.status === 'available' && previous !== 'available' && Notification.isSupported()) {
+    const notice = new Notification({
+      title: `ClassroomGuard ${state.version} is available`,
+      body: 'Click the download icon in the top bar (or the tray menu) to install it.',
+      icon: windowIcon(),
+    });
+    notice.on('click', () => showMain());
+    notice.show();
+  }
 }
 
 const SEVERITY_LABELS = { critical: 'Critical', high: 'High', medium: 'Medium', low: 'Low' };
@@ -324,6 +360,12 @@ function registerIpc() {
   });
   ipcMain.on('cg:open-server-settings', (event) => {
     if (fromApp(event)) openSetup();
+  });
+  ipcMain.on('cg:update-get', (event) => {
+    event.returnValue = fromApp(event) ? updateState : null;
+  });
+  ipcMain.on('cg:update-download', (event) => {
+    if (fromApp(event)) startUpdate();
   });
 
   // Setup window
@@ -411,13 +453,8 @@ app.whenReady().then(() => {
   tray.on('click', () => showMain());
   updateTray();
 
-  updater = setupAutoUpdates({
-    icon: windowIcon(),
-    onStateChange: (state) => {
-      pendingUpdate = state.ready ? { version: state.version } : null;
-      updateTray();
-    },
-  });
+  updater = createUpdater({ onStateChange: onUpdateState });
+  updateState = updater.getState();
 
   if (serverUrl()) {
     createMainWindow();

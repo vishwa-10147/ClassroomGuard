@@ -156,8 +156,9 @@ flowchart LR
   operating system offers no encryption.
 - Live alerts arrive on the same WebSocket and are also shown as native notifications; the tray
   icon shows the unread count. Closing the window keeps the app in the tray.
-- `electron-updater` checks this repository's GitHub Releases at start and every 4 hours and
-  installs a downloaded update on the next restart. Releases are built by
+- `electron-updater` checks this repository's GitHub Releases at start and every 4 hours. A new
+  version shows a download icon in the top bar (`UpdateButton`); clicking it downloads the update,
+  installs it silently and restarts the app. Nothing is downloaded before the click. Releases are built by
   `.github/workflows/desktop-release.yml` when a `v*` tag is pushed.
 
 ## Background jobs

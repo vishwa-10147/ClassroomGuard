@@ -11,6 +11,7 @@ import { Popover } from '@/components/ui/Popover';
 import { NotificationPanel } from '@/components/ui/NotificationPanel';
 import { UserMenu } from '@/components/ui/UserMenu';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
+import { UpdateButton } from '@/components/ui/UpdateButton';
 
 export function Header() {
   const location = useLocation();
@@ -82,6 +83,9 @@ export function Header() {
         >
           <Search className="h-5 w-5" />
         </button>
+
+        {/* Desktop app: new version available */}
+        <UpdateButton />
 
         {/* Theme Toggle */}
         <ThemeToggle />

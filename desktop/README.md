@@ -41,9 +41,12 @@ On first run the app asks for the server address, the same one you type into the
 
 ## Automatic updates
 
-Installed apps check this repository's GitHub Releases at start and every 4 hours, download a
-new version in the background and install it on the next restart (tray menu → *Restart to
-update*). They never restart on their own. Releases are built and published by
+Installed apps check this repository's GitHub Releases at start and every 4 hours. When a new
+version is out, a download icon appears in the top bar (and *Download and install update* in the
+tray menu). One click downloads it with a progress indicator, installs it silently and restarts
+the app on the new version. Nothing is downloaded or installed before that click, so an exam in
+progress is never interrupted. The logic is in `src/updater.js` (tested in `test/updater.test.js`),
+the button in `src/components/ui/UpdateButton.tsx` of the web app. Releases are built and published by
 `.github/workflows/desktop-release.yml` when a `v*` tag is pushed; the tag must match the
 `version` in this folder's `package.json`. See [INSTALL.md §5](../INSTALL.md#5-releasing-a-new-version-auto-update).
 

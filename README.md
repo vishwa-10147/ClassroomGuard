@@ -311,7 +311,8 @@ npm run dist:mac     # macOS .dmg (on a Mac)
 npm run dist:linux   # AppImage and .deb
 ```
 
-Installed apps **update themselves** from this repository's GitHub Releases: pushing a version
+Installed apps **update with one click** from this repository's GitHub Releases (a download icon
+appears in the top bar when a new version is out): pushing a version
 tag runs `.github/workflows/desktop-release.yml`, which builds the installers on Windows, macOS
 and Linux and publishes the release ([INSTALL.md §5](INSTALL.md#5-releasing-a-new-version-auto-update)).
 
