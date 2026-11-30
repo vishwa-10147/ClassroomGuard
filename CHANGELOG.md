@@ -6,6 +6,8 @@ All notable changes to ClassroomGuard are recorded here. The format follows
 
 ## [Unreleased]
 
+## [1.2.7] - 2026-11-30
+
 ### Changed
 
 - **Dependency updates** (Dependabot): Recharts 3, axios 1.21, Playwright 1.65 and other web
