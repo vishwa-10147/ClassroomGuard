@@ -127,6 +127,53 @@ SMTP_FROM=ClassroomGuard <classroomguard@college.edu>
 Within a minute the header shows **AI Online** and each camera turns **online** on the Cameras
 page. Use a camera account that can only view streams.
 
+#### Cameras behind a DVR/NVR (VGA to a monitor)
+
+If the cameras plug into a DVR/NVR box whose VGA port drives a monitor, you do not need any
+extra hardware. Connect the DVR to the network with a LAN cable. It already serves an RTSP
+stream for every camera, which you use as the **Stream URL** and as `source`:
+
+| Brand | RTSP URL (camera 1; change the channel for others) |
+|-------|-----------------------------------------------------|
+| Hikvision | `rtsp://user:pass@<DVR-IP>:554/Streaming/Channels/101` (camera 2 = `201`) |
+| Dahua / CP Plus | `rtsp://user:pass@<DVR-IP>:554/cam/realmonitor?channel=1&subtype=0` |
+
+For other brands, look up "<brand> RTSP URL" or check the DVR manual. Test a URL in VLC
+(**Media → Open Network Stream**) before adding it.
+
+#### Cameras with only a VGA output (no DVR, no network port)
+
+A computer cannot read VGA directly (it is an analog monitor output), so this needs a capture
+card that turns it into an RTSP stream. After that the camera works like any IP camera
+(detection, live view, snapshots). First check the camera for a LAN or USB port; either avoids
+the capture card.
+
+1. **Hardware**: camera VGA out → **VGA-to-USB capture card** (UVC / driverless). If you can't
+   find one, use VGA → HDMI converter → HDMI-to-USB capture card. Use one card per camera and a
+   separate USB port for each.
+2. On the PC the capture card is plugged into, install [MediaMTX](https://github.com/bluenviron/mediamtx/releases)
+   and [ffmpeg](https://ffmpeg.org/download.html), then start MediaMTX (it serves RTSP on port **8554**).
+3. Find the card's name and publish it:
+
+   ```bash
+   # Windows
+   ffmpeg -list_devices true -f dshow -i dummy
+   ffmpeg -f dshow -i video="USB Video" -c:v libx264 -preset ultrafast -tune zerolatency -f rtsp rtsp://localhost:8554/cam1
+
+   # Linux
+   ffmpeg -f v4l2 -i /dev/video0 -c:v libx264 -preset ultrafast -tune zerolatency -f rtsp rtsp://localhost:8554/cam1
+   ```
+
+   Use a different path (`cam2`, `cam3`, …) for each card. Keep MediaMTX and ffmpeg running, for
+   example as startup tasks or services.
+4. Use `rtsp://<capture-PC-LAN-IP>:8554/cam1` as the **Stream URL** in the app and as `source` in
+   `ai/config.yaml`. Use the PC's LAN IP, not `localhost`: the backend and AI engine run in
+   containers, so inside them `localhost` means the container, not the PC. The ClassroomGuard
+   server must be able to reach that PC on port 8554.
+
+VGA is low resolution (often 640×480 or 1024×768), so set `resolution` to match the card's
+output and expect small objects such as phones to be detected less reliably than with a 1080p camera.
+
 ### 3.4 Exam rules
 
 In `ai/config.yaml` (restart the AI engine after editing):
