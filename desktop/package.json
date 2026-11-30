@@ -1,11 +1,14 @@
 {
   "name": "classroomguard-desktop",
   "productName": "ClassroomGuard",
-  "version": "1.2.3",
+  "version": "1.2.4",
   "description": "ClassroomGuard desktop app: live exam alerts in the system tray",
   "main": "src/main.js",
   "private": true,
-  "author": "ClassroomGuard",
+  "author": {
+    "name": "vishwa-10147",
+    "email": "vishwa-10147@users.noreply.github.com"
+  },
   "license": "UNLICENSED",
   "scripts": {
     "build:web": "node scripts/build-web.js",
@@ -58,7 +61,8 @@
       ],
       "category": "Education",
       "syncDesktopName": true,
-      "artifactName": "ClassroomGuard-${version}-${arch}.${ext}"
+      "artifactName": "ClassroomGuard-${version}-${arch}.${ext}",
+      "maintainer": "vishwa-10147 <vishwa-10147@users.noreply.github.com>"
     },
     "publish": [
       {
@@ -76,5 +80,6 @@
   },
   "dependencies": {
     "electron-updater": "^6.8.11"
-  }
+  },
+  "homepage": "https://github.com/vishwa-10147/ClassroomGuard"
 }

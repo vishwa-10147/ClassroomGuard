@@ -347,10 +347,10 @@ and the WebSocket protocol are in [docs/API.md](docs/API.md). The OpenAPI schema
 | End-to-end | `e2e/` | `npx playwright test` | Running stack; see [SETUP.md](SETUP.md#running-the-tests) for variables |
 | Desktop app | `desktop/test` | `cd desktop && npm run check` | `npm install` in `desktop/` |
 
-Results at the v1.2.0 release, run locally: backend 180 passed (including
-`test_tenant_isolation.py`, which checks that one organisation never sees another's data); web
-unit 12 passed; desktop 8 passed, plus an end-to-end run of the desktop app against a live API.
-The AI rules (11) and end-to-end (7) suites were last run at v1.0.0. CI runs the backend, AI
+Results at the v1.2.4 release, run locally: backend 180 passed (including
+`test_tenant_isolation.py`, which checks that one organisation never sees another's data); AI
+rules 20 passed; web unit 15 passed; desktop 13 passed, plus end-to-end runs of the desktop app
+against a live API. The browser end-to-end suite (7) was last run at v1.0.0. CI runs the backend, AI
 rules, web unit and end-to-end suites on every pull request to `main`.
 
 ## Linting and type checking

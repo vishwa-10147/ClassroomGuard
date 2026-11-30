@@ -4,6 +4,22 @@ All notable changes to ClassroomGuard are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.2.4] - 2026-11-30
+
+### Fixed
+
+- **Sign-in error messages:** the login screen said "Invalid email or password" for every failure,
+  including when the server was not running. It now says when the server cannot be reached (and
+  which address the desktop app is using), when an account is disabled and when there were too
+  many attempts.
+- **Desktop release workflow:** the Linux `.deb` needs a maintainer address (set in
+  `desktop/package.json`), and the three platform builds no longer publish at the same time.
+  Each platform builds, then one job creates the GitHub Release with every installer and update
+  file, using this changelog section as the release notes. A failure on one platform no longer
+  stops the others from being released.
+- **CI:** the AI rules tests import `ai/recording_worker.py`, which needs `requests` and
+  `PyYAML`; CI now installs them (the suite has 20 tests).
+
 ## [1.2.3] - 2026-11-30
 
 ### Changed

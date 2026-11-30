@@ -4,6 +4,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { Shield, Eye, EyeOff } from 'lucide-react';
 import { Button, Input } from '@/components/ui';
 import { versionLabel } from '@/utils/appVersion';
+import { loginErrorMessage } from '@/utils/loginError';
 
 /** Page the user was sent away from by ProtectedRoute, so login returns them there. */
 function useRedirectTarget(): string {
@@ -35,8 +36,8 @@ export function LoginForm() {
     try {
       await login(email, password);
       navigate(redirectTo, { replace: true });
-    } catch {
-      setError('Invalid email or password. Please try again.');
+    } catch (err) {
+      setError(loginErrorMessage(err));
     }
   };
 

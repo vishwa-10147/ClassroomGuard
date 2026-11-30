@@ -95,7 +95,8 @@ jobs:
 
       - name: Run AI rules tests
         run: |
-          pip install numpy pytest
+          # recording_worker.py (imported by the recording tests) needs requests and PyYAML
+          pip install numpy pytest requests pyyaml
           cd ai && python -m pytest tests/ -v --tb=short
 
       - uses: actions/setup-node@v4

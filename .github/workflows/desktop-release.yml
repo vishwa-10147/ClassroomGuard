@@ -1,8 +1,11 @@
 name: Desktop release
 
-# Push a version tag (git tag v1.2.0 && git push origin v1.2.0) to build the desktop app for
+# Push a version tag (git tag v1.2.4 && git push origin v1.2.4) to build the desktop app for
 # Windows, macOS and Linux and publish it as a GitHub Release. Installed apps check this
-# repository's releases every few hours and update themselves.
+# repository's releases every few hours and offer the update with a download icon.
+#
+# Each platform only builds; one final job publishes everything, so the three builds never race
+# to create the same release, and a failure on one platform does not hold back the others.
 
 on:
   push:
@@ -26,7 +29,7 @@ jobs:
         run: |
           version="v$(node -p "require('./desktop/package.json').version")"
           if [ "$version" != "${GITHUB_REF_NAME}" ]; then
-            echo "::error::Tag ${GITHUB_REF_NAME} does not match desktop/package.json version ${version}. Bump the version, commit, then tag."
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match desktop/package.json version ${version}. Set the same version in package.json, desktop/package.json and backend/app/main.py, commit, then tag."
             exit 1
           fi
 
@@ -66,22 +69,61 @@ jobs:
         working-directory: desktop
         run: npm run build:web
 
-      - name: Build and publish installers
+      - name: Build installers
         working-directory: desktop
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # No Apple certificate: build an unsigned macOS app instead of failing
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
-        run: npx electron-builder ${{ matrix.target }} --publish ${{ startsWith(github.ref, 'refs/tags/') && 'always' || 'never' }}
+        run: npx electron-builder ${{ matrix.target }} --publish never
 
-      - name: Keep the installers as a workflow artifact
+      - name: Keep the installers for the release job
         uses: actions/upload-artifact@v4
         with:
-          name: classroomguard-desktop-${{ runner.os }}
+          name: desktop-${{ runner.os }}
           path: |
             desktop/release/*.exe
+            desktop/release/*.exe.blockmap
             desktop/release/*.dmg
+            desktop/release/*.zip
+            desktop/release/*.zip.blockmap
             desktop/release/*.AppImage
             desktop/release/*.deb
-            desktop/release/*.yml
-          if-no-files-found: ignore
+            desktop/release/latest*.yml
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    # Publish whatever was built, even if one platform failed (its users simply get no update)
+    if: ${{ always() && startsWith(github.ref, 'refs/tags/') && needs.build.result != 'cancelled' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: desktop-*
+          merge-multiple: true
+
+      - name: Create or update the GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          shopt -s nullglob
+          files=(dist/*)
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "::error::No platform produced installers; see the build jobs."
+            exit 1
+          fi
+          ls -la dist
+          version="${TAG#v}"
+          # Release notes: this version's section of CHANGELOG.md
+          awk -v v="$version" '$0 ~ "^## \\[" v "\\]" {f=1; next} f && /^## \[/ {exit} f' CHANGELOG.md > notes.md
+          [ -s notes.md ] || echo "ClassroomGuard ${TAG}" > notes.md
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${files[@]}" --clobber
+            gh release edit "$TAG" --draft=false --latest
+          else
+            gh release create "$TAG" "${files[@]}" --title "ClassroomGuard ${TAG}" --notes-file notes.md --latest
+          fi
