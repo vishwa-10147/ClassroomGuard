@@ -33,7 +33,7 @@
     "react-router-dom": "^6.30.6",
     "recharts": "^3.11.1",
     "tailwind-merge": "^2.5.2",
-    "zustand": "^4.5.5"
+    "zustand": "^5.1.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
