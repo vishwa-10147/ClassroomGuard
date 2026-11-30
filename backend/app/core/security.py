@@ -4,8 +4,8 @@ import hashlib
 import secrets
 from datetime import UTC, datetime, timedelta
 
+import jwt  # PyJWT
 from backend.app.core.config import settings
-from jose import jwt
 from passlib.context import CryptContext
 
 pwd_context = CryptContext(

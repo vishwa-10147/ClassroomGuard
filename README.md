@@ -113,7 +113,7 @@ diagrams and the data model: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | Component | Technology |
 |---|---|
 | Web app | React 18, TypeScript 5, Vite, Tailwind CSS, Zustand, Recharts, jsPDF; served by nginx |
-| API | Python 3.12, FastAPI, SQLAlchemy 2 (async, asyncpg), Alembic, Pydantic 2, python-jose (JWT), slowapi |
+| API | Python 3.12, FastAPI, SQLAlchemy 2 (async, asyncpg), Alembic, Pydantic 2, PyJWT, slowapi |
 | Background jobs | Celery worker and beat on Redis |
 | Data | PostgreSQL 16, Redis 7 |
 | AI engine | PyTorch (CUDA 12.6), Ultralytics YOLO26 detector, YOLOv8m-pose, ByteTrack, OpenCV |
@@ -367,7 +367,8 @@ rules, web unit and end-to-end suites on every pull request to `main`.
 
 | Workflow | Trigger | What it does |
 |---|---|---|
-| [`ci.yml`](.github/workflows/ci.yml) | Push and pull request to `main` | Python 3.12 and Node 22: ruff, mypy, `tsc`, production build; PostgreSQL service, migrations, seed, API tests, AI rules tests, Jest, Playwright; Docker builds of the backend, frontend and AI images |
+| [`ci.yml`](.github/workflows/ci.yml) | Push and pull request to `main` | Python 3.12 and Node 22: ruff, mypy, `tsc`, production build; PostgreSQL service, migrations, seed, API tests, AI rules tests, Jest, Playwright; dependency audit (`pip-audit`, `npm audit`) and release-script tests; Docker builds of the backend, frontend and AI images |
+| [`dependabot.yml`](.github/dependabot.yml) | Weekly / monthly | Pull requests for npm, pip, Docker and GitHub Actions updates and security fixes |
 | [`desktop-release.yml`](.github/workflows/desktop-release.yml) | Push of a `v*` tag, manual | Builds the desktop app on Windows, macOS and Linux and publishes the installers and update files as a GitHub Release |
 | [`deploy.yml`](.github/workflows/deploy.yml) | Push to `main`, manual | Builds and pushes images to Amazon ECR and rolls them out on EC2 through SSM. Skipped until the `AWS_ROLE_ARN` repository variable is set |
 

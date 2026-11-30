@@ -200,7 +200,7 @@ The desktop app uses the same server and the same accounts as the website.
    | Computer | File |
    |---|---|
    | Windows | `ClassroomGuard-Setup-<version>.exe` |
-   | macOS | `ClassroomGuard-<version>-arm64.dmg` (Apple silicon) or `-x64.dmg` (Intel) |
+   | macOS | `ClassroomGuard-<version>-universal.dmg` (runs on Apple silicon and Intel Macs) |
    | Linux | `ClassroomGuard-<version>-x86_64.AppImage` (or the `.deb`) |
 
 3. Run it:
@@ -249,23 +249,28 @@ The installer appears in `desktop/release/`. Details: [desktop/README.md](deskto
 Publishing a release is what makes installed desktop apps update. Pushing to `main` alone does
 not, so work in progress never reaches the colleges by accident.
 
-1. Set the same new version in `package.json`, `desktop/package.json` and
-   `backend/app/main.py`, and add a section to `CHANGELOG.md`.
-2. Commit, merge to `main`, then tag and push the tag:
+1. Describe the changes under `## [Unreleased]` in `CHANGELOG.md`; that text becomes the
+   release notes.
+2. Commit your work on `main`, then run the release script with the next version number:
 
    ```bash
    git checkout main
    git pull
-   git tag -a v1.2.0 -m "ClassroomGuard 1.2.0"
-   git push origin v1.2.0
+   npm run release -- 1.2.6 --dry-run   # optional: show what would change
+   npm run release -- 1.2.6 --push
    ```
 
+   It refuses a version that is not higher than the current one or a tag that already exists,
+   writes the version to `package.json`, `desktop/package.json`, both `package-lock.json` files
+   and `backend/app/main.py`, turns the Unreleased notes into the `1.2.6` section, commits
+   "Release 1.2.6", tags `v1.2.6` and pushes both. Without `--push` it stops before pushing and
+   prints the push commands.
+
 3. The **Desktop release** workflow (`.github/workflows/desktop-release.yml`) then:
-   - stops if the tag does not match `desktop/package.json` (for example tag `v1.2.0`,
-     version `1.2.0`);
+   - stops if the tag does not match `desktop/package.json` (the release script prevents this);
    - runs the desktop tests and builds the installers on Windows, macOS and Linux;
    - publishes them, with the update files (`latest.yml`, `latest-mac.yml`,
-     `latest-linux.yml`), as the GitHub Release `v1.2.0`.
+     `latest-linux.yml`), as the GitHub Release, using the changelog section as its notes.
 
    Follow it under the repository's **Actions** tab (about 10–15 minutes).
 4. Within 4 hours every installed app shows the download icon; one click installs the update.

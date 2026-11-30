@@ -10,9 +10,9 @@ jobs:
   lint-and-typecheck:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
 
@@ -25,7 +25,7 @@ jobs:
       - name: Type check backend
         run: mypy --config-file backend/pyproject.toml backend/app/ --ignore-missing-imports
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: "22"
 
@@ -37,6 +37,36 @@ jobs:
 
       - name: Build frontend
         run: npm run build
+
+  dependency-audit:
+    # Fails on known high or critical vulnerabilities in what ships: the API's Python packages,
+    # and the runtime packages of the web and desktop apps (build tools are not shipped).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+
+      - name: Python packages (backend)
+        run: |
+          pip install pip-audit
+          pip-audit -r backend/requirements.txt --progress-spinner off
+
+      - name: Web app runtime packages
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Desktop app runtime packages
+        working-directory: desktop
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Release script tests
+        run: npm run test:scripts
 
   test:
     runs-on: ubuntu-latest
@@ -55,9 +85,9 @@ jobs:
           --health-timeout 5s
           --health-retries 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
 
@@ -99,7 +129,7 @@ jobs:
           pip install numpy pytest requests pyyaml
           cd ai && python -m pytest tests/ -v --tb=short
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: "22"
       - name: Install frontend deps for testing
@@ -112,10 +142,10 @@ jobs:
         run: npx playwright test
 
   build-docker:
-    needs: [lint-and-typecheck, test]
+    needs: [lint-and-typecheck, test, dependency-audit]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Build backend image
         run: docker build -f backend/Dockerfile -t classroomguard-backend backend
       - name: Build frontend image

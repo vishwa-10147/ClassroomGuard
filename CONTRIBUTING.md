@@ -93,14 +93,18 @@ These are the same steps CI runs in [`.github/workflows/ci.yml`](.github/workflo
 
 ## Releases
 
-1. Update [CHANGELOG.md](CHANGELOG.md) and set the same version in `package.json`,
-   `desktop/package.json` and `backend/app/main.py`.
+1. Describe the changes under `## [Unreleased]` in [CHANGELOG.md](CHANGELOG.md) as you work.
 2. Merge to `main` with CI green.
-3. Tag the merge commit: `git tag -a vX.Y.Z -m "ClassroomGuard vX.Y.Z"` and push the tag
-   (`git push origin vX.Y.Z`).
+3. On `main`, run `npm run release -- X.Y.Z --push` (add `--dry-run` first to preview). The
+   script ([scripts/release.mjs](scripts/release.mjs), tests in `scripts/release.test.mjs`) sets
+   the version in every file, moves the Unreleased notes to `X.Y.Z`, commits, tags `vX.Y.Z` and
+   pushes. Never edit version numbers by hand.
 4. The **Desktop release** workflow builds the desktop installers and publishes the GitHub
-   release; it fails if the tag does not match `desktop/package.json`. Add the changelog entry
-   to the release notes.
+   release with the changelog section as its notes.
+
+Dependabot opens weekly pull requests for dependency updates (`.github/dependabot.yml`), and
+the CI `dependency-audit` job fails on known high or critical vulnerabilities in shipped
+packages.
 
 Installed desktop apps update themselves from the release. Servers update with
 `sudo ./scripts/update.sh vX.Y.Z`, outside exam hours.
