@@ -4,6 +4,42 @@ All notable changes to ClassroomGuard are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+## [1.2.5] - 2026-11-30
+
+### Security
+
+- **Backend dependencies updated to fix known vulnerabilities:** FastAPI 0.165 with Starlette
+  1.10 (request handling), python-multipart 0.0.34 (uploads), python-dotenv 1.2.4 and
+  OpenTelemetry 1.45.2. `pip-audit` now reports no known vulnerabilities in
+  `backend/requirements.txt`. All 180 backend tests pass on the new versions.
+- **Sign-in tokens use PyJWT** instead of the unmaintained `python-jose`, which had unfixed
+  advisories in its dependencies (`ecdsa`, `pyasn1`). Tokens keep the same format, so signed-in
+  users stay signed in.
+- **Web app:** `follow-redirects` (used by axios) updated to 1.16.3 for a high-severity advisory.
+
+### Added
+
+- **One-command releases:** `npm run release -- X.Y.Z --push` sets the version in every file,
+  turns this "Unreleased" section into the release notes, commits, tags and pushes
+  (`scripts/release.mjs`, with tests).
+- **Dependabot** (`.github/dependabot.yml`) for npm, pip, Docker and GitHub Actions, and a CI
+  `dependency-audit` job that fails on known high or critical vulnerabilities in shipped packages.
+- **Intel Macs:** the macOS app is now a universal build that runs on Apple silicon and Intel.
+
+### Changed
+
+- GitHub Actions upgraded to their Node 24 versions (checkout, setup-node and setup-python v6,
+  upload-artifact v6, download-artifact v7), which removes the Node 20 deprecation warnings.
+
+### Known issues
+
+- React Router 6 has two moderate advisories (open redirect via a backslash in links, and an
+  SSR-only issue that does not apply here); the fix needs React Router 7 and is planned
+  separately. The Vite development server (not used in production) has advisories fixed in
+  Vite 8.
+
 ## [1.2.4] - 2026-11-30
 
 ### Fixed

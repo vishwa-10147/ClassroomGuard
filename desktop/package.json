@@ -1,7 +1,7 @@
 {
   "name": "classroomguard-desktop",
   "productName": "ClassroomGuard",
-  "version": "1.2.4",
+  "version": "1.2.5",
   "description": "ClassroomGuard desktop app: live exam alerts in the system tray",
   "main": "src/main.js",
   "private": true,
