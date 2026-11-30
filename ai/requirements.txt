@@ -6,7 +6,7 @@ torchvision>=0.19.0
 # TensorRT (install separately from NVIDIA)
 # pip install tensorrt or use nvidia-pyindex
 filterpy>=1.4.5
-scipy>=1.13.0
+scipy>=1.18.1
 lap>=0.5.12
 pyyaml>=6.0.4
 flask>=3.1.3
