@@ -6,10 +6,27 @@ All notable changes to ClassroomGuard are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **Dependency updates** (Dependabot): Recharts 3, axios 1.21, Playwright 1.65 and other web
+  packages; nginx 1.31 in the web image; GitHub Actions; minimum versions in
+  `ai/requirements.txt` (SciPy 1.18.1, PyYAML 6.0.4, Flask 3.1.3, eventlet 0.41.3). Web lint,
+  types, unit tests and build pass, and the browser end-to-end suite passes in CI.
+
 ### Fixed
 
 - `/health`, `/health/ready` and `/health/detailed` reported version `1.0.0`; they now report
   the running version.
+- **Web image back on Node 22.** A Dependabot update had moved the `Dockerfile` build to Node 26,
+  a version the project does not support or test (`.nvmrc`, `package.json` and CI use 22).
+- **Mobile app installs and matches Expo SDK 57 again.** Dependabot had moved `expo-router` to 58
+  and React Native to 0.88 while Expo is SDK 57, and the lock file could not be installed at all
+  (`react-dom` 19.3.1 against React 19.2.3, already the case in 1.2.6). All Expo packages are
+  aligned with `npx expo install --fix`, `react-dom` and the Reanimated/Worklets versions are
+  pinned to the SDK, the missing `expo-font` (needed by the icons) is added and the obsolete
+  `newArchEnabled` setting is removed. `expo-doctor` passes all 21 checks.
+- **Dependabot** no longer proposes Expo-managed mobile packages one by one (upgrade them with
+  `npx expo install --fix`), major Node image updates, or minor/major Python image updates.
 
 ### Documentation
 

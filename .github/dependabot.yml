@@ -23,6 +23,18 @@ updates:
     directory: /mobile
     schedule: { interval: monthly }
     open-pull-requests-limit: 3
+    # These must match the Expo SDK: upgrade them together with `npx expo install --fix`
+    # (or an SDK upgrade), never one by one.
+    ignore:
+      - dependency-name: "expo"
+      - dependency-name: "expo-*"
+      - dependency-name: "@expo/*"
+      - dependency-name: "react"
+      - dependency-name: "react-dom"
+      - dependency-name: "react-native"
+      - dependency-name: "react-native-*"
+      - dependency-name: "@react-native-async-storage/*"
+      - dependency-name: "@types/react"
     groups:
       mobile-minor-and-patch:
         update-types: [minor, patch]
@@ -50,3 +62,9 @@ updates:
   - package-ecosystem: docker
     directories: [/, /backend, /ai]
     schedule: { interval: monthly }
+    ignore:
+      # Node and Python follow .nvmrc / .python-version and CI; change those together by hand.
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "python"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
