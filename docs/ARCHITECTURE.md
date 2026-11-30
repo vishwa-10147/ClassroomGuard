@@ -12,6 +12,7 @@ flowchart TB
         cams["IP cameras / NVR"]
         staff["Staff browsers"]
         phones["Mobile app"]
+        desktop["Desktop app<br/>(Electron)"]
     end
 
     subgraph server["ClassroomGuard server (Docker Compose)"]
@@ -29,6 +30,7 @@ flowchart TB
     cams -->|RTSP| ai
     staff -->|HTTPS| caddy
     phones -->|HTTPS / WSS| caddy
+    desktop -->|"HTTPS /api, WSS /ws"| caddy
     caddy --> frontend
     frontend -->|"/api/*, /ws"| backend
     ai -->|"POST /api/v1/events<br/>POST /api/v1/ai/heartbeat"| backend
@@ -52,6 +54,7 @@ flowchart TB
 | Redis | `redis:7-alpine` | Celery broker and result backend |
 | AI engine | `ai/` | Reads camera streams, runs detection, pose and tracking, applies exam rules, posts detections and heartbeats |
 | Mobile app | `mobile/` | Expo app for alerts and cameras, with push notifications |
+| Desktop app | `desktop/` | Electron app for Windows, macOS and Linux: the web app plus native alert notifications, tray and automatic updates (see [Desktop app](#desktop-app)) |
 
 The API is the only component with database access. The AI engine holds no state that must
 survive a restart; it needs only its configuration, model files and access to the shared
@@ -103,13 +106,15 @@ training details are in [ai/README.md](../ai/README.md).
 ### Real-time delivery
 
 - Clients connect to `/ws?token=<access token>`. The API accepts the connection only for an
-  active user, checks the `Origin` header against `ALLOWED_ORIGINS`, and tags the connection with
-  the user's organisation (`backend/app/core/websocket.py`).
+  active user, checks the `Origin` header against `ALLOWED_ORIGINS` and `DESKTOP_APP_ORIGIN`, and
+  tags the connection with the user's organisation (`backend/app/core/websocket.py`).
 - Broadcasts are published on a Redis pub/sub channel, and every API process relays them to its
   own connections, so more than one API container can run behind the proxy. Without Redis
   (`USE_REDIS=false`) the API falls back to an in-process broadcast, which only works with a
   single API process.
-- Messages carrying an organisation are delivered only to connections of that organisation.
+- Every message belongs to one organisation and is delivered only to connections of that
+  organisation; a broadcast without an organisation is dropped. `POST /api/v1/ws/broadcast`
+  sends to the caller's own organisation (the AI service must name one).
 - Rate-limit counters are kept in memory by each API process, so with several API containers the
   effective limit is multiplied by their number.
 - The web app's `RealTimeProvider` turns `alert` and `detection` messages into refresh ticks.
@@ -117,11 +122,43 @@ training details are in [ai/README.md](../ai/README.md).
 
 ### Camera and engine health
 
-- Each AI engine posts `/api/v1/ai/heartbeat` every 30 s. The API updates the status, FPS and
+- Each AI engine posts `/api/v1/ai/heartbeat` every 30 s with its `X-Service-Token` (staff
+  tokens are refused on this route). The API updates the status, FPS and
   `ai_processing` fields of every camera listed, and records the engine for `/api/v1/status`.
 - `celery-beat` runs `scheduled_mark_stale_cameras_offline` every 60 s. Cameras that have not
   reported for 120 s are marked offline.
 - The web app header shows **AI Online** when at least one engine reported in the last 90 s.
+
+## Desktop app
+
+The desktop app (`desktop/`) is an Electron shell around the same React build as the website.
+
+```mermaid
+flowchart LR
+    ui["React app<br/>app://classroomguard"] -->|"/api/* (fetch, video, images)"| main["Electron main process<br/>protocol handler"]
+    main -->|"HTTPS, same path"| api["ClassroomGuard API"]
+    ui -->|"WSS /ws?token=…"| api
+    ui -->|"alerts, unread count<br/>(preload bridge)"| main
+    main --> os["Tray, notifications,<br/>OS credential store"]
+    gh["GitHub Releases"] -->|"electron-updater"| main
+```
+
+- The app is served from its own `app://classroomguard` origin. The main process forwards
+  `/api/*` requests to the server chosen on first run, passing only the `Authorization`,
+  `Content-Type`, `Accept`, `Range` and cache headers, so the website's CORS settings are not
+  involved and the accounts are the same.
+- The page runs sandboxed with context isolation and no Node.js access. A preload script exposes
+  a fixed `window.classroomguard` bridge (`src/services/desktop/bridge.ts`): the server address,
+  token storage, alert notifications and the unread count. The window may only show the bundled
+  app; other links open in the system browser.
+- Sign-in tokens are kept by `src/services/auth/tokenStorage.ts`: `localStorage` in a browser,
+  Electron `safeStorage` (DPAPI, Keychain, libsecret) in the desktop app, in memory only when the
+  operating system offers no encryption.
+- Live alerts arrive on the same WebSocket and are also shown as native notifications; the tray
+  icon shows the unread count. Closing the window keeps the app in the tray.
+- `electron-updater` checks this repository's GitHub Releases at start and every 4 hours and
+  installs a downloaded update on the next restart. Releases are built by
+  `.github/workflows/desktop-release.yml` when a `v*` tag is pushed.
 
 ## Background jobs
 
@@ -163,9 +200,13 @@ managed by Alembic (`backend/alembic/versions/`). The backend applies migrations
 |---|---|---|
 | Staff authentication | Email and password (bcrypt), JWT access token (`ACCESS_TOKEN_EXPIRE_MINUTES`), rotating refresh token stored hashed, revoked on logout | `backend/app/api/auth.py`, `backend/app/core/security.py` |
 | Authorisation | Named permissions per route; roles map to permissions | `backend/app/core/permissions.py`, `backend/app/api/dependencies.py` |
+| Tenant isolation | Every query is limited to the caller's `organization_id`: alerts, events, incidents, cameras, classrooms, recordings, evidence images, reports and exports, audit logs, compliance records and the organisation itself. Plan and quota fields are for super admins only. Checked by `backend/tests/test_tenant_isolation.py` | `backend/app/api/*` |
+| Camera credentials | Usernames and passwords in stream URLs are masked in responses and audit entries; only `rtsp`, `rtsps`, `http` and `https` URLs that are not loopback, link-local or reserved are accepted and opened | `backend/app/core/stream_url.py` |
+| Tokens in URLs | `?token=` is accepted only on media routes that cannot send headers; nginx logs no query strings | `backend/app/api/dependencies.py`, `nginx.conf` |
+| Desktop app | Sandboxed renderer, fixed preload bridge, encrypted token storage, navigation locked to the bundled app | `desktop/src/` |
 | AI engine | Shared `AI_SERVICE_TOKEN` in the `X-Service-Token` header, accepted only on ingestion routes | `require_permission_or_service` |
 | Account creation | Administrators create accounts; public sign-up is off unless `ALLOW_SELF_REGISTRATION=true` | `backend/app/api/users.py`, `auth.py` |
-| Brute force | `slowapi` limits sign-in, forgot-password and reset to 5 per minute per client | `backend/app/core/rate_limit.py` |
+| Brute force | `slowapi` limits sign-in, forgot-password and reset to 5 per minute per client; sign-in takes the same time for unknown and known emails | `backend/app/core/rate_limit.py`, `auth.py` |
 | Transport | Caddy TLS with HSTS; the API and `/metrics` are not published outside the Docker network | `docker-compose.https.yml` |
 | Headers | Content-Security-Policy, X-Frame-Options, nosniff and referrer policy in nginx; `SecurityHeadersMiddleware` in the API | `nginx.conf`, `backend/app/core/security_headers.py` |
 | Production guard | The API refuses to start with a default or short `JWT_SECRET`, or with `DEBUG=true` | `backend/app/core/config.py` |
@@ -177,3 +218,4 @@ managed by Alembic (`backend/alembic/versions/`). The backend applies migrations
 | Single on-premise server with GPU | `docker-compose.yml` + `docker-compose.https.yml`, `COMPOSE_PROFILES=ai` |
 | Web server + separate AI machines | Main server as above without `ai`; each GPU machine runs `docker-compose.ai-host.yml` and shares `storage/` |
 | AWS | `docker-compose.yml` + `docker-compose.aws.yml` on EC2, with RDS, ElastiCache, ECR and an ALB ([DEPLOY_AWS.md](DEPLOY_AWS.md)) |
+| Single Windows PC (testing and demos) | `scripts/start-local.ps1`: PostgreSQL and Redis in Docker Desktop, API and web app run locally ([INSTALL.md](../INSTALL.md#2-developer-machine-windows)) |

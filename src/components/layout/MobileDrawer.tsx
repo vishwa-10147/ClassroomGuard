@@ -20,6 +20,7 @@ import {
 import { cn } from '@/utils/cn';
 import { useUiStore } from '@/stores/uiStore';
 import { useAuthStore } from '@/stores/authStore';
+import { versionLabel } from '@/utils/appVersion';
 import { Drawer } from '@/components/ui/Modal'; 
 
 const navigation = [
@@ -147,6 +148,7 @@ export function MobileDrawer() {
             <LogOut className="h-4 w-4" />
           </button>
         </div>
+        <p className="mt-2 px-1 text-[11px] text-cg-text-muted">ClassroomGuard {versionLabel()}</p>
       </div>
     </Drawer>
   );

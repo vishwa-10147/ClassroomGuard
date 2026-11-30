@@ -7,6 +7,7 @@ ClassroomGuard is configured in three places:
 | `.env` in the repository root | Server settings: secrets, addresses, email, database, Compose files | `sudo docker compose up -d` |
 | `ai/config.yaml` on each AI machine | Cameras, models, thresholds and exam rules | `sudo docker compose up -d ai` (restart the AI engine) |
 | **System Settings** in the web app | Organisation name and evidence retention period | Saved immediately |
+| The desktop app's first-run screen (tray → *Change server…*) | Which server the desktop app uses | Saved per computer |
 
 Start from [`.env.example`](../.env.example). `scripts/install.sh` writes `.env` with random
 secrets and `chmod 600`. Never commit `.env` or paste its values into tickets, chats or
@@ -34,7 +35,8 @@ Generate values with `openssl rand -hex 32`.
 | `CADDY_TLS` | `internal` | `internal` (Caddy's own CA), `/certs/fullchain.pem /certs/privkey.pem` (college certificate in `deploy/certs/`) or an email address (Let's Encrypt) |
 | `FRONTEND_URL` | `http://localhost:3000` | Public URL of the web app, used in password-reset links |
 | `ALLOWED_ORIGINS` | `["http://localhost:3000"]` | JSON list of browser origins allowed by CORS and the WebSocket origin check. Staging and production reject `*` and localhost origins |
-| `ACCESS_TOKEN_EXPIRE_MINUTES` | `60` (Compose) | Access-token lifetime; the web app renews it automatically |
+| `DESKTOP_APP_ORIGIN` | `app://classroomguard` | Origin of the desktop app, accepted by the WebSocket origin check so it receives live alerts. Empty refuses the desktop app's live connection |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | `60` (Compose), `15` (bare API) | Access-token lifetime; the web and desktop apps renew it automatically, so 15 is a good value |
 | `FRONTEND_PORT` | `3000` | Host port for the web app when the HTTPS overlay is not used |
 | `BACKEND_PORT` | `8000` | Host port of the API, bound to `127.0.0.1` only |
 | `FORWARDED_ALLOW_IPS` | Private ranges | Proxies whose `X-Forwarded-*` headers the API trusts |
@@ -195,6 +197,27 @@ sends no push notifications.
 | `VITE_API_PROXY_TARGET` | `http://localhost:8000` | API address the Vite dev server proxies `/api` and `/ws` to |
 
 The production build calls `/api` and `/ws` on its own origin, so it needs no configuration.
+The version shown on the login page and in the sidebar comes from `package.json` at build time.
+
+## Desktop app
+
+The desktop app needs no configuration file. On first run it asks for the server address (the
+address of the website, for example `https://classroomguard.college.edu`); change it later from
+the tray menu → *Change server…*, which signs the user out. Settings are kept per user in the
+app data folder (`%APPDATA%\ClassroomGuard` on Windows, `~/Library/Application Support/ClassroomGuard`
+on macOS, `~/.config/ClassroomGuard` on Linux): `config.json` holds the server address and
+`session.json` the sign-in tokens, encrypted by the operating system.
+
+Automatic updates come from this repository's GitHub Releases (`build.publish` in
+`desktop/package.json`). To publish from a fork, change `owner` and `repo` there.
+
+## Local testing on Windows (`scripts/start-local.ps1`)
+
+The script reads `.env` and, for the windows it opens, overrides: `APP_ENV=development`,
+`DATABASE_URL` and `REDIS_URL` pointing at `localhost`, `FRONTEND_URL=http://localhost:3000`,
+`ALLOWED_ORIGINS` for localhost and `STORAGE_PATH=<repository>\storage`. It fills in any of
+`POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `JWT_SECRET` and `AI_SERVICE_TOKEN` that are missing, and
+never changes values that are set.
 
 ## System Settings (web app)
 

@@ -7,6 +7,7 @@ const config = ipcRenderer.sendSync('cg:config') || { serverUrl: '', platform: '
 contextBridge.exposeInMainWorld('classroomguard', {
   isDesktop: true,
   platform: config.platform,
+  appVersion: config.appVersion || '',
   serverUrl: config.serverUrl,
   secureStorage: {
     get: (key) => ipcRenderer.sendSync('cg:secure-get', String(key)),

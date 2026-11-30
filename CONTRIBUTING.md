@@ -53,6 +53,9 @@ npm run build
 
 # End to end (against a running stack)
 npx playwright test
+
+# Desktop app
+cd desktop && npm install && npm run check && cd ..
 ```
 
 These are the same steps CI runs in [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
@@ -68,6 +71,14 @@ These are the same steps CI runs in [`.github/workflows/ci.yml`](.github/workflo
 - **TypeScript/React:** strict TypeScript, ESLint with zero warnings, Tailwind for styling.
   Shared UI goes in `src/components/`, and feature code in `src/features/<feature>/`.
 - **API shape:** responses use camelCase field names (Pydantic aliases), as the web app expects.
+- **Organisations:** every query on organisation data filters by the caller's
+  `organization_id`. Add a case to `backend/tests/test_tenant_isolation.py` for new endpoints
+  (the seed data includes a second organisation for this).
+- **Tokens in the web app:** read and write them only through
+  `src/services/auth/tokenStorage.ts`, so the desktop app keeps them encrypted.
+- **Desktop app:** the page gets no Node.js access; new native features go through
+  `desktop/src/preload.js` and `src/services/desktop/bridge.ts`, and the main process validates
+  every IPC message.
 - **AI:** keep detection thresholds and rules in configuration, not code. Retrain and re-evaluate
   with the scripts in `ai/` before replacing a model file, and record the new metrics in
   [ai/README.md](ai/README.md).
@@ -82,9 +93,14 @@ These are the same steps CI runs in [`.github/workflows/ci.yml`](.github/workflo
 
 ## Releases
 
-1. Update [CHANGELOG.md](CHANGELOG.md) and the version in `package.json`.
+1. Update [CHANGELOG.md](CHANGELOG.md) and set the same version in `package.json`,
+   `desktop/package.json` and `backend/app/main.py`.
 2. Merge to `main` with CI green.
-3. Tag the merge commit: `git tag -a vX.Y.Z -m "ClassroomGuard vX.Y.Z"` and push the tag.
-4. Create a GitHub release from the tag with the changelog entry.
+3. Tag the merge commit: `git tag -a vX.Y.Z -m "ClassroomGuard vX.Y.Z"` and push the tag
+   (`git push origin vX.Y.Z`).
+4. The **Desktop release** workflow builds the desktop installers and publishes the GitHub
+   release; it fails if the tag does not match `desktop/package.json`. Add the changelog entry
+   to the release notes.
 
-Installations update with `sudo ./scripts/update.sh vX.Y.Z`.
+Installed desktop apps update themselves from the release. Servers update with
+`sudo ./scripts/update.sh vX.Y.Z`, outside exam hours.

@@ -3,6 +3,7 @@ import { useNavigate, Navigate, useLocation, Link } from 'react-router-dom';
 import { useAuthStore } from '@/stores/authStore';
 import { Shield, Eye, EyeOff } from 'lucide-react';
 import { Button, Input } from '@/components/ui';
+import { versionLabel } from '@/utils/appVersion';
 
 /** Page the user was sent away from by ProtectedRoute, so login returns them there. */
 function useRedirectTarget(): string {
@@ -130,6 +131,7 @@ export function AuthLayout({ children }: { children: React.ReactNode }) {
         </div>
 
         <div className="card p-6">{children}</div>
+        <p className="mt-4 text-center text-xs text-cg-text-muted">{versionLabel()}</p>
       </div>
     </div>
   );

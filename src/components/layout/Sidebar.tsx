@@ -21,6 +21,7 @@ import {
 import { cn } from '@/utils/cn';
 import { useUiStore } from '@/stores/uiStore';
 import { useAuthStore } from '@/stores/authStore';
+import { versionLabel } from '@/utils/appVersion';
 
 const navigation = [
   {
@@ -185,6 +186,14 @@ export function Sidebar() {
           <LogOut className="h-4 w-4 flex-shrink-0" />
           {sidebarExpanded && <span className="text-sm font-medium">Sign out</span>}
         </button>
+
+        {/* Version */}
+        <p
+          className={cn('pt-1 text-[11px] text-cg-text-muted', sidebarExpanded ? 'px-2' : 'text-center')}
+          title={`ClassroomGuard ${versionLabel()}`}
+        >
+          {sidebarExpanded ? `ClassroomGuard ${versionLabel()}` : versionLabel().split(' ')[0]}
+        </p>
       </div>
     </aside>
   );

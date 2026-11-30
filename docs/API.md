@@ -37,6 +37,15 @@ request:
 Authorization: Bearer <access_token>
 ```
 
+A token in the query string (`?token=<access_token>`) is accepted only on `GET` routes that
+browsers cannot send headers to: `/api/v1/recordings/{id}/file`, `/api/v1/cameras/{id}/stream`,
+`/api/v1/cameras/{id}/snapshot`, `/api/v1/uploads/video/{filename}` and
+`/api/v1/uploads/{filename}`, plus the WebSocket. Everywhere else it is ignored.
+
+The website, the desktop app and the mobile app all sign in through these endpoints, so one
+account works in all three and they can be used at the same time (each sign-in has its own
+refresh token).
+
 Before the access token expires, exchange the refresh token for a new pair with
 `POST /api/v1/auth/refresh` (`{"refresh_token": "..."}`). Refresh tokens rotate: each one can be
 used once and is revoked on `POST /api/v1/auth/logout`. Refresh tokens expire after
@@ -133,13 +142,15 @@ X-Service-Token: <AI_SERVICE_TOKEN>
 ```
 
 Sent every 30 seconds. It updates each listed camera's status and frame rate. Engines that
-reported recently are listed by the public `GET /api/v1/status` under `aiEngines`.
+reported recently are listed by `GET /api/v1/status` (signed-in users) under `aiEngines`. Only
+the AI service token is accepted on this route.
 
 ## WebSocket
 
 Connect to `wss://<server>/ws?token=<access_token>`. The connection is closed with code `1008`
-when the token is invalid, the user is inactive, or the `Origin` header is not in
-`ALLOWED_ORIGINS`.
+when the token is invalid, the user is inactive, or the `Origin` header is neither in
+`ALLOWED_ORIGINS` nor equal to `DESKTOP_APP_ORIGIN` (the desktop app, `app://classroomguard` by
+default).
 
 | Direction | Message |
 |---|---|
@@ -149,7 +160,8 @@ when the token is invalid, the user is inactive, or the `Origin` header is not i
 | Client → server | `{"type": "ping", "timestamp": <n>}`, answered with `{"type": "pong", ...}` |
 | Client → server | `{"type": "subscribe", "channel": "alerts"}`, answered with `{"type": "subscribed", ...}` |
 
-Messages are delivered only to connections of the same organisation.
+Messages are delivered only to connections of the same organisation. A message without an
+organisation is dropped.
 
 ## Health and monitoring
 
@@ -163,7 +175,7 @@ Messages are delivered only to connections of the same organisation.
 
 ## Endpoint reference
 
-Generated from the application's route table for v1.0.1 (107 routes plus `/`). "Access"
+Generated from the application's route table for v1.2.0 (115 routes plus `/`). "Access"
 is the permission the caller needs.
 
 ### Authentication
@@ -190,6 +202,9 @@ is the permission the caller needs.
 | POST | `/api/v1/users/{user_id}/disable` | `users:write` |
 | DELETE | `/api/v1/users/{user_id}` | `users:delete` |
 
+Email addresses are unique across the installation; creating or renaming a user to an email in
+use anywhere returns `409`.
+
 ### Roles and permissions
 
 | Method | Path | Access |
@@ -210,6 +225,10 @@ is the permission the caller needs.
 | PATCH | `/api/v1/organizations/{org_id}` | `organizations:manage` |
 | GET | `/api/v1/organizations/{org_id}/stats` | `organizations:read` |
 | POST | `/api/v1/organizations/{org_id}/invite` | `organizations:manage` |
+
+Staff can read and manage only their own organisation (another `org_id` returns `404`). Only a
+super admin can change `plan`, `max_cameras`, `max_users` or `is_active`; for anyone else these
+fields return `403`.
 
 ### Classrooms
 
@@ -234,6 +253,13 @@ is the permission the caller needs.
 | GET | `/api/v1/cameras/{camera_id}/stream` | `cameras:read` |
 | GET | `/api/v1/cameras/{camera_id}/snapshot` | `cameras:read` |
 | DELETE | `/api/v1/cameras/{camera_id}` | `cameras:delete` |
+
+`streamUrl` must use `rtsp`, `rtsps`, `http` or `https` and may not point at the server itself
+(`localhost`, loopback) or at link-local or reserved addresses such as cloud metadata; other
+values are refused with `422`. Responses show the URL with its username and password masked
+(`rtsp://***:***@10.0.0.5/live`); sending the masked value back in a `PATCH` keeps the stored
+credentials. Only the AI service token receives the full URL. Camera IDs are unique across the
+installation.
 
 Camera `zones` are rectangles on the camera view in 0-1 fractions of the image:
 `{"id", "type": "seat" | "ignore", "label", "x", "y", "w", "h"}`. Seat labels must be unique on a
@@ -303,9 +329,9 @@ Incidents, recordings and their files are only visible to the organisation they 
 
 | Method | Path | Access |
 |---|---|---|
-| GET | `/api/v1/evidence/frames` | `recordings:read` |
-| GET | `/api/v1/evidence/alerts` | `recordings:read` |
-| GET | `/api/v1/evidence/frames/{filename}` | `recordings:read` |
+| GET | `/api/v1/evidence/frames` | `recordings:read`. Periodic AI frames; listed only when the installation has one organisation, or to super admins |
+| GET | `/api/v1/evidence/alerts` | `recordings:read`. Evidence frames referenced by the caller's organisation's detection events |
+| GET | `/api/v1/evidence/frames/{filename}` | `recordings:read`. Same rules: an evidence frame only to its organisation |
 
 ### Recordings
 
@@ -314,7 +340,7 @@ Incidents, recordings and their files are only visible to the organisation they 
 | GET | `/api/v1/recordings` | `recordings:read` |
 | POST | `/api/v1/recordings` | `recordings:write`. Multipart: `file` (MP4, AVI, MOV, MKV, up to 500 MB), `cameraId`, optional `name`, `analyze` (default true) |
 | GET | `/api/v1/recordings/{recording_id}` | `recordings:read` |
-| GET | `/api/v1/recordings/{recording_id}/file` | `recordings:read`. Plays with Range requests; `?download=true` downloads; accepts `?token=` |
+| GET | `/api/v1/recordings/{recording_id}/file` | `recordings:read`. Plays with Range requests; `?download=true` downloads; accepts `?token=` (see [Staff users](#staff-users)) |
 | POST | `/api/v1/recordings/{recording_id}/process` | `recordings:write`. Queues (or re-queues) analysis |
 | POST | `/api/v1/recordings/{recording_id}/cancel` | `recordings:write` |
 | DELETE | `/api/v1/recordings/{recording_id}` | `recordings:delete`. Also deletes the file and its detections |
@@ -323,7 +349,7 @@ Incidents, recordings and their files are only visible to the organisation they 
 
 | Method | Path | Access |
 |---|---|---|
-| POST | `/api/v1/uploads/video` | `recordings:write`. Stores a file without creating a recording; the web app uses `POST /api/v1/recordings` |
+| POST | `/api/v1/uploads/video` | Retired: returns `410`. Upload with `POST /api/v1/recordings` |
 | GET | `/api/v1/uploads/video/{filename}` | `recordings:read`, own organisation's recordings only |
 | GET | `/api/v1/uploads/{filename}` | `recordings:read`, own organisation's recordings only |
 
@@ -334,6 +360,8 @@ Incidents, recordings and their files are only visible to the organisation they 
 | GET | `/api/v1/reports/generate` | `reports:read` |
 | GET | `/api/v1/reports/export/csv` | `reports:read` |
 | GET | `/api/v1/reports/export/json` | `reports:read` |
+
+Reports and exports cover only the caller's organisation.
 
 ### Search
 
@@ -384,6 +412,8 @@ Incidents, recordings and their files are only visible to the organisation they 
 | GET | `/api/v1/audit-logs/count` | `audit_logs:read` |
 | POST | `/api/v1/audit-logs` | `audit_logs:write` |
 
+Super admins see every organisation's entries; everyone else sees only their own organisation's.
+
 ### Compliance
 
 | Method | Path | Access |
@@ -400,24 +430,27 @@ Incidents, recordings and their files are only visible to the organisation they 
 | GET | `/api/v1/compliance/retention-check` | `settings:read` |
 | POST | `/api/v1/compliance/retention-enforce` | `settings:write` |
 
+Data requests, consents, the audit trail, the data summary and erasure act only on users and
+records of the caller's organisation (super admins: all).
+
 ### AI engine
 
 | Method | Path | Access |
 |---|---|---|
-| POST | `/api/v1/ai/heartbeat` | `alerts:write` or AI service token |
+| POST | `/api/v1/ai/heartbeat` | AI service token only |
 
 ### Status
 
 | Method | Path | Access |
 |---|---|---|
-| GET | `/api/v1/status` | Public |
+| GET | `/api/v1/status` | Any signed-in user |
 
 ### WebSocket
 
 | Method | Path | Access |
 |---|---|---|
 | WS | `/ws` | Access token in `?token=` |
-| POST | `/api/v1/ws/broadcast` | `alerts:write` or AI service token |
+| POST | `/api/v1/ws/broadcast` | `alerts:write` (to the caller's organisation) or AI service token with `?organizationId=` |
 
 ### Health
 

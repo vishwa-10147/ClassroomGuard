@@ -332,7 +332,7 @@ Gatekeeper warning until a code-signing certificate is added. Details:
 - Every route is protected by a named permission, enforced from one catalogue in
   `backend/app/core/permissions.py`.
 
-The endpoint reference (107 routes with their required permissions), the authentication flow
+The endpoint reference (115 routes with their required permissions), the authentication flow
 and the WebSocket protocol are in [docs/API.md](docs/API.md). The OpenAPI schema is served at
 `/openapi.json` and `/docs` in development.
 

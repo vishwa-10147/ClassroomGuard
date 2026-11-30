@@ -290,7 +290,12 @@ function fromSetup(event) {
 function registerIpc() {
   ipcMain.on('cg:config', (event) => {
     event.returnValue = fromApp(event)
-      ? { serverUrl: serverUrl() || '', platform: process.platform, persistentSession: secure.persistent() }
+      ? {
+          serverUrl: serverUrl() || '',
+          platform: process.platform,
+          appVersion: app.getVersion(),
+          persistentSession: secure.persistent(),
+        }
       : null;
   });
   ipcMain.on('cg:secure-get', (event, key) => {

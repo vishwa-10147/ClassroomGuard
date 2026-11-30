@@ -14,6 +14,8 @@ export interface DesktopAlertNotice {
 export interface DesktopBridge {
   isDesktop: true;
   platform: string;
+  /** Version of the installed desktop app (updates itself from GitHub Releases) */
+  appVersion: string;
   /** e.g. "https://classroomguard.college.edu" (no trailing slash) */
   serverUrl: string;
   secureStorage: {

@@ -152,4 +152,6 @@ docker compose -f docker-compose.yml -f docker-compose.aws.yml exec ai   python 
 - [ ] Strong unique values for `JWT_SECRET` and `AI_SERVICE_TOKEN`; `.env` is `chmod 600`
 - [ ] Default seed accounts are not created in production; the admin password was changed
 - [ ] HTTPS only (HTTP redirects); ALB access logs enabled
+- [ ] `ALLOWED_ORIGINS` lists only the real HTTPS address; `DESKTOP_APP_ORIGIN` is left at `app://classroomguard` if staff use the desktop app
+- [ ] ALB access logs are treated as sensitive: media URLs carry `?token=` (nginx strips query strings from its own log, the ALB does not)
 - [ ] RDS and EBS encryption enabled; backups tested by restoring once

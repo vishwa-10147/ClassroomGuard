@@ -150,6 +150,22 @@ Create staff accounts under **Users**. Built-in roles:
 | Faculty | Invigilators | View cameras, events and alerts; acknowledge alerts |
 | Viewer | Management | Read-only dashboards and reports |
 
+Each account sees only its own organisation's data. Only a super admin can change an
+organisation's plan and limits.
+
+### Desktop app for staff PCs
+
+Staff who watch for alerts (the security desk, the examination cell) can use the desktop app
+instead of a browser tab: it shows pop-up alerts with sound even when minimised, keeps an
+unread-alert count in the tray and can start at login. Install it from the repository's
+[Releases page](https://github.com/vishwa-10147/ClassroomGuard/releases/latest)
+(`ClassroomGuard-Setup-<version>.exe` on Windows), enter this server's HTTPS address on first
+run and sign in with the usual account. Installed apps update themselves from new releases.
+
+The server accepts the desktop app's live-alert connection through `DESKTOP_APP_ORIGIN`
+(default `app://classroomguard`). With the internal CA, staff PCs must trust its root certificate
+for the desktop app too, as for browsers ([§4](#4-https-certificate)).
+
 ## 8. Backups, restore and updates
 
 ```bash
@@ -169,8 +185,11 @@ Update to a new release (takes a backup first, adds any secrets the new release 
 `.env`, and database migrations run automatically):
 
 ```bash
-sudo ./scripts/update.sh            # or: sudo ./scripts/update.sh v1.1.0
+sudo ./scripts/update.sh            # or: sudo ./scripts/update.sh v1.2.0
 ```
+
+Updates restart the services: run them outside exam hours. The server never updates itself;
+desktop apps do, from GitHub Releases ([INSTALL.md §5](../INSTALL.md#5-releasing-a-new-version-auto-update)).
 
 ## 9. Operations
 
@@ -219,6 +238,8 @@ Each engine appears in `curl -k https://<server>/api/v1/status` under `aiEngines
 - [ ] Nightly backups run and are copied off the server; a restore has been tested once
 - [ ] Ubuntu security updates enabled (`unattended-upgrades`)
 - [ ] `ALLOWED_ORIGINS` and `FRONTEND_URL` contain only the real HTTPS address
+- [ ] `DESKTOP_APP_ORIGIN` is left at `app://classroomguard` if staff use the desktop app, or set empty if they must not
+- [ ] Camera stream URLs use a view-only camera account (the credentials are never shown to staff, but the server stores them)
 - [ ] Monitoring (if enabled) stays on localhost or an administration network, with a unique `GRAFANA_ADMIN_PASSWORD`
 
 ## 11. Privacy and policy

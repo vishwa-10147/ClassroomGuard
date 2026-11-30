@@ -7,7 +7,9 @@ taken seriously.
 
 | Version | Supported |
 |---|---|
-| 1.0.x | Yes |
+| 1.2.x | Yes |
+| 1.1.x | Security fixes until 1.2 is installed; upgrade recommended (1.2.0 closes cross-organisation data access) |
+| 1.0.x | No: upgrade to 1.2 |
 | Earlier development snapshots | No |
 
 ## Reporting a vulnerability
@@ -34,8 +36,12 @@ disclosed in the [changelog](CHANGELOG.md), with credit if you would like it.
 |---|---|
 | Transport | HTTPS (Caddy on-premise, ALB on AWS); only ports 80 and 443 exposed |
 | Authentication | bcrypt password hashes; short-lived JWT access tokens; rotating refresh tokens stored hashed; rate-limited sign-in and password reset |
-| Authorisation | Named permissions on every protected route; role mapping in `backend/app/core/permissions.py`; data scoped to the user's organisation |
-| AI engine | Separate service token (`X-Service-Token`), accepted only on ingestion routes |
+| Authorisation | Named permissions on every protected route; role mapping in `backend/app/core/permissions.py` |
+| Tenant isolation | Every endpoint scoped to the user's organisation (alerts, events, incidents, cameras, recordings, evidence, reports, audit and compliance records, organisation settings, live broadcasts); tested by `backend/tests/test_tenant_isolation.py` |
+| Camera credentials | Masked in every response and audit entry; stream URLs limited to camera protocols and non-local addresses |
+| Tokens | Accepted in URLs only on media routes; nginx logs no query strings; the desktop app stores tokens encrypted by the operating system |
+| AI engine | Separate service token (`X-Service-Token`), accepted only on ingestion routes; the heartbeat accepts nothing else |
+| Desktop app | Sandboxed page without Node.js access, fixed preload bridge, navigation locked to the bundled app, updates only from this repository's releases |
 | Configuration | The API refuses to start in production with weak secrets, debug mode or localhost origins |
 | Containers | Non-root users; the API, database, Redis and metrics are not published outside the Docker network |
 | Data | Evidence deleted automatically after the configured retention period |
