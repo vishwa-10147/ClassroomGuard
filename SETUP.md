@@ -282,8 +282,9 @@ enter `http://localhost:8000` as the server address (details in [desktop/README.
 ### Running the tests
 
 ```bash
-# Backend (API running with RATE_LIMIT_ENABLED=false and the demo seed data)
-cd backend && TEST_BASE_URL=http://localhost:8000 python -m pytest tests/ && cd ..
+# Backend (API running with RATE_LIMIT_ENABLED=false and the demo seed data;
+# TEST_AI_SERVICE_TOKEN = the API's AI_SERVICE_TOKEN, for the service-token tests)
+cd backend && TEST_BASE_URL=http://localhost:8000 TEST_AI_SERVICE_TOKEN=<token> python -m pytest tests/ && cd ..
 
 # AI rules
 cd ai && python -m pytest tests/ && cd ..

@@ -6,6 +6,24 @@ All notable changes to ClassroomGuard are recorded here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `/health`, `/health/ready` and `/health/detailed` reported version `1.0.0`; they now report
+  the running version.
+
+### Documentation
+
+- `docs/` brought up to date with 1.2.4–1.2.6: DVR/NVR and VGA capture-card cameras
+  (on-premise guide, troubleshooting), the new sign-in error messages, the release script,
+  Dependabot and the dependency audit, and the universal macOS build (including the project
+  report, `Documentation_ClassroomGuard.docx` and `.pdf`).
+- Test results re-run at 1.2.6 and updated in the README and the project report: backend 180,
+  AI rules 20, web unit 15, desktop 13, release script 5 and browser end-to-end 12, all passing.
+- Every guide checked against the code. Corrected: AWS camera capacity, pose model size per
+  configuration, `/docs` availability in staging, `TZ` and `POSTGRES_PORT` settings, webhook
+  private-network option, the service-token variable for backend tests, the `/healthz`
+  response, the `ai-recordings` service, the desktop installer name and stale version examples.
+
 ## [1.2.6] - 2026-11-30
 
 ### Documentation

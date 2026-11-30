@@ -4,8 +4,8 @@ The ClassroomGuard API is a JSON REST API under `/api/v1`, plus a WebSocket at `
 updates. In production it is reached through the web server on the same origin as the web app
 (`https://<server>/api/v1/...`). The API port itself is bound to `127.0.0.1` on the server.
 
-When `APP_ENV` is `development` or `test`, interactive documentation is served by the API at
-`/docs` and the OpenAPI schema at `/openapi.json`. Both are disabled in staging and production.
+Unless `APP_ENV` is `production`, interactive documentation is served by the API at `/docs` and
+the OpenAPI schema at `/openapi.json`. Both are disabled in production.
 
 ## Conventions
 
@@ -175,7 +175,7 @@ organisation is dropped.
 
 ## Endpoint reference
 
-Generated from the application's route table for v1.2.0 (115 routes plus `/`). "Access"
+Generated from the application's route table for v1.2.6 (115 routes plus `/`, unchanged since 1.2.0). "Access"
 is the permission the caller needs.
 
 ### Authentication

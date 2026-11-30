@@ -19,7 +19,7 @@ camera frame ──▶ corrupt-frame filter ──▶ exam detector (phone, calc
 |---|---|
 | Frame capture | `src/camera_manager.py`: one thread per camera, reconnects dropped RTSP streams, drops decoder-corrupted (grey) frames |
 | Object detection | `src/detector.py`: `models/exam_detector.pt` at 1280 px, FP16 on CUDA, per-class thresholds |
-| People and hands | `src/pose_analyzer.py`: YOLOv8m-pose at 960 px; boxes feed the tracker, wrists decide "in hand" |
+| People and hands | `src/pose_analyzer.py`: YOLOv8m-pose (960 px in `config_exam.yaml`, 640 px in `config.yaml` and `config_classroom.yaml`); boxes feed the tracker, wrists decide "in hand" |
 | Tracking | `src/tracker.py`: ByteTrack, one tracker per camera |
 | Rules | `src/cheating_logic.py`: nearest-student assignment, persistence timers, in-hand vs. at-desk severity, calculator permission |
 | False-positive control | `src/false_positive_filter.py`: multi-frame verification and alert de-duplication by student and by desk location |
@@ -140,7 +140,7 @@ them every minute and the worker receives them with each job (`src/zones.py`):
 |---|---|
 | `config_exam.yaml` | Exam halls: phone + calculator rules, 2-minute de-duplication |
 | `config_classroom.yaml` | Regular classes: phone rule only |
-| `config.yaml` | Default for the Docker service |
+| `config.yaml` | Default for the Docker service: phone and calculator rules, pose at 640 px |
 
 Key settings:
 
@@ -148,7 +148,7 @@ Key settings:
 |---|---|
 | `cameras[].source` | RTSP URL, video file or webcam index |
 | `cameras[].backend_camera_id` / `backend_classroom_id` | IDs of the camera and classroom in the API |
-| `models.detection.class_confidence` | Per-class thresholds from the evaluation report |
+| `models.detection.class_confidence` | Per-class thresholds, copied from the evaluation report |
 | `cheating_rules.phone_usage.alert_after_seconds` | How long a phone must stay with a student |
 | `cheating_rules.calculator_usage.allowed` | `true` for exams where calculators are permitted |
 | `alerts.object_cooldown` | Minimum time between alerts for the same student or desk |

@@ -277,7 +277,7 @@ The supported production setup is Docker Compose:
 | `backend` | FastAPI; runs migrations on start |
 | `celery-worker`, `celery-beat` | Background and scheduled jobs |
 | `postgres`, `redis` | Data stores (or RDS and ElastiCache on AWS) |
-| `ai` | GPU AI engine (profile `ai`) |
+| `ai`, `ai-recordings` | GPU AI engine and the worker that analyses uploaded recordings (profile `ai`) |
 | `prometheus`, `grafana` | Optional (profile `monitoring`, bound to localhost) |
 
 ```bash
@@ -341,17 +341,18 @@ and the WebSocket protocol are in [docs/API.md](docs/API.md). The OpenAPI schema
 
 | Suite | Location | Command | Needs |
 |---|---|---|---|
-| Backend API | `backend/tests` | `cd backend && TEST_BASE_URL=http://localhost:8000 python -m pytest tests/` | Running API with demo seed data and `RATE_LIMIT_ENABLED=false`; set `TEST_AI_SERVICE_TOKEN` to include the service-token test |
+| Backend API | `backend/tests` | `cd backend && TEST_BASE_URL=http://localhost:8000 python -m pytest tests/` | Running API with demo seed data and `RATE_LIMIT_ENABLED=false`; set `TEST_AI_SERVICE_TOKEN` to the API's `AI_SERVICE_TOKEN`, or the three service-token tests fail |
 | AI rules | `ai/tests` | `python -m pytest ai/tests` | `numpy`, `pytest` |
 | Web unit | `src/**/*.test.ts` | `npx jest src` | `npm install` |
 | End-to-end | `e2e/` | `npx playwright test` | Running stack; see [SETUP.md](SETUP.md#running-the-tests) for variables |
 | Desktop app | `desktop/test` | `cd desktop && npm run check` | `npm install` in `desktop/` |
 
-Results at the v1.2.4 release, run locally: backend 180 passed (including
-`test_tenant_isolation.py`, which checks that one organisation never sees another's data); AI
-rules 20 passed; web unit 15 passed; desktop 13 passed, plus end-to-end runs of the desktop app
-against a live API. The browser end-to-end suite (7) was last run at v1.0.0. CI runs the backend, AI
-rules, web unit and end-to-end suites on every pull request to `main`.
+Results at the v1.2.6 release, run locally against `scripts/start-local.ps1`: backend 180 passed
+(including `test_tenant_isolation.py`, which checks that one organisation never sees another's
+data); AI rules 20 passed; web unit 15 passed; desktop 13 passed; release script 5 passed; browser
+end-to-end 12 passed (including the live AI alert test). The desktop app was also run end to end
+against a live API at v1.2.4. CI runs the backend, AI rules, web unit and end-to-end suites on
+every pull request to `main`.
 
 ## Linting and type checking
 

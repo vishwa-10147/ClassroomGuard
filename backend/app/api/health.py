@@ -4,7 +4,7 @@ from typing import Any
 
 from backend.app.core.database import engine
 from backend.app.core.redis import redis_health_check
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Request, status
 from sqlalchemy import text
 
 logger = logging.getLogger(__name__)
@@ -42,16 +42,16 @@ def _overall_status(checks: dict[str, Any]) -> str:
 
 
 @router.get("")
-async def health_liveness() -> dict[str, Any]:
+async def health_liveness(request: Request) -> dict[str, Any]:
     return {
         "status": "healthy",
-        "version": "1.0.0",
+        "version": request.app.version,
         "uptime_seconds": round(time.monotonic() - _START_TIME, 1),
     }
 
 
 @router.get("/ready")
-async def health_readiness() -> dict[str, Any]:
+async def health_readiness(request: Request) -> dict[str, Any]:
     checks = {
         "database": await _check_database(),
         "redis": await _check_redis(),
@@ -62,28 +62,28 @@ async def health_readiness() -> dict[str, Any]:
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail={
                 "status": overall,
-                "version": "1.0.0",
+                "version": request.app.version,
                 "uptime_seconds": round(time.monotonic() - _START_TIME, 1),
                 "checks": checks,
             },
         )
     return {
         "status": overall,
-        "version": "1.0.0",
+        "version": request.app.version,
         "uptime_seconds": round(time.monotonic() - _START_TIME, 1),
         "checks": checks,
     }
 
 
 @router.get("/detailed")
-async def health_detailed() -> dict[str, Any]:
+async def health_detailed(request: Request) -> dict[str, Any]:
     checks = {
         "database": await _check_database(),
         "redis": await _check_redis(),
     }
     return {
         "status": _overall_status(checks),
-        "version": "1.0.0",
+        "version": request.app.version,
         "uptime_seconds": round(time.monotonic() - _START_TIME, 1),
         "checks": checks,
     }

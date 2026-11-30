@@ -30,7 +30,7 @@ Generate values with `openssl rand -hex 32`.
 
 | Variable | Default | Description |
 |---|---|---|
-| `APP_ENV` | `production` (Compose), `development` (bare API) | One of `development`, `test`, `staging`, `production`. Staging and production enforce the secret, origin and debug checks, and hide `/docs` and `/openapi.json` |
+| `APP_ENV` | `production` (Compose), `development` (bare API) | One of `development`, `test`, `staging`, `production`. Staging and production enforce the secret, origin and debug checks; production also hides `/docs` and `/openapi.json` |
 | `SITE_ADDRESS` | – | Host name or IP users open; used by the HTTPS overlay (Caddy) |
 | `CADDY_TLS` | `internal` | `internal` (Caddy's own CA), `/certs/fullchain.pem /certs/privkey.pem` (college certificate in `deploy/certs/`) or an email address (Let's Encrypt) |
 | `FRONTEND_URL` | `http://localhost:3000` | Public URL of the web app, used in password-reset links |
@@ -43,7 +43,7 @@ Generate values with `openssl rand -hex 32`.
 | `RATE_LIMIT_ENABLED` | `true` | Set `false` only for automated test runs |
 | `ALLOW_SELF_REGISTRATION` | `false` | Enables public `POST /api/v1/auth/register`, which creates a new organisation. Keep `false` for college installs |
 | `WEBHOOK_ALLOWED_NETWORKS` | `[]` | JSON list of private networks webhooks may deliver to, for a receiver on the campus LAN, e.g. `["10.20.0.0/16"]`. Empty allows public addresses only. Loopback, link-local (cloud metadata) and multicast addresses are refused even when listed |
-| `TZ` | – | Container time zone, for example `Asia/Kolkata` |
+| `TZ` | `Asia/Kolkata` | Container time zone |
 
 ### Email
 
@@ -64,6 +64,7 @@ logs that a reset was requested).
 | Variable | Default | Description |
 |---|---|---|
 | `POSTGRES_USER`, `POSTGRES_DB` | `classroomguard` | Bundled database user and name |
+| `POSTGRES_PORT` | `5432` | Host port of the bundled database, bound to `127.0.0.1` only |
 | `DATABASE_URL` | Built from the values above | Set to use an external PostgreSQL, for example `postgresql+asyncpg://user:password@db-host:5432/classroomguard` |
 | `REDIS_URL` | `redis://:${REDIS_PASSWORD}@redis:6379/0` | Set to use an external Redis; `rediss://` for TLS |
 | `USE_REDIS` | `true` | `false` stops the API from using Redis: the response cache and WebSocket fan-out then stay in-process (single API process only) |
@@ -164,6 +165,7 @@ missed.
 | `models.detection.input_size` | `1280` | Inference resolution; smaller is faster but misses small phones |
 | `models.detection.quantize` | `16` | FP16 on CUDA |
 | `models.pose.weights` | `models/yolov8m-pose.pt` | Person and wrist keypoints |
+| `models.pose.input_size` | `640` | Pose resolution. `config_exam.yaml` uses `960`, which finds back-row students in a full hall at some speed cost |
 
 ### Exam rules and alerts
 

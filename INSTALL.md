@@ -40,7 +40,7 @@ nvidia-smi                                   # must list the GPU
 # 3. Get the code (a release tag is recommended for real exams)
 sudo git clone https://github.com/vishwa-10147/ClassroomGuard.git /opt/classroomguard
 cd /opt/classroomguard
-sudo git checkout v1.2.0
+sudo git checkout v1.2.6
 
 # 4. GPU server only: the two model files (supplied separately, not in git)
 sudo cp /path/to/exam_detector.pt /path/to/yolov8m-pose.pt ai/models/
@@ -56,7 +56,7 @@ Check it:
 
 ```bash
 sudo docker compose ps                       # every service "Up" / "healthy"
-curl -k https://<your address>/healthz       # {"status": "ready", ...}
+curl -k https://<your address>/healthz       # {"status": "healthy", ...}
 ```
 
 Next: certificate, email, classrooms and cameras, exam rules, staff accounts and backups are in
@@ -256,14 +256,14 @@ not, so work in progress never reaches the colleges by accident.
    ```bash
    git checkout main
    git pull
-   npm run release -- 1.2.6 --dry-run   # optional: show what would change
-   npm run release -- 1.2.6 --push
+   npm run release -- 1.2.7 --dry-run   # optional: show what would change
+   npm run release -- 1.2.7 --push
    ```
 
    It refuses a version that is not higher than the current one or a tag that already exists,
    writes the version to `package.json`, `desktop/package.json`, both `package-lock.json` files
-   and `backend/app/main.py`, turns the Unreleased notes into the `1.2.6` section, commits
-   "Release 1.2.6", tags `v1.2.6` and pushes both. Without `--push` it stops before pushing and
+   and `backend/app/main.py`, turns the Unreleased notes into the `1.2.7` section, commits
+   "Release 1.2.7", tags `v1.2.7` and pushes both. Without `--push` it stops before pushing and
    prints the push commands.
 
 3. The **Desktop release** workflow (`.github/workflows/desktop-release.yml`) then:
@@ -287,9 +287,9 @@ during an exam. Update outside exam hours:
 
 ```bash
 cd /opt/classroomguard
-sudo ./scripts/update.sh v1.2.0              # backs up, checks out the tag, rebuilds, restarts
+sudo ./scripts/update.sh v1.2.6              # backs up, checks out the tag, rebuilds, restarts
 ```
 
 Database migrations run automatically when the API starts. To return to the previous version,
 run `update.sh` with the previous tag; database restores are described in
-[docs/DEPLOY_ONPREM.md](docs/DEPLOY_ONPREM.md#9-operations).
+[docs/DEPLOY_ONPREM.md](docs/DEPLOY_ONPREM.md#8-backups-restore-and-updates).

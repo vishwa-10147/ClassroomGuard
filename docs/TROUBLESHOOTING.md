@@ -27,6 +27,8 @@ sudo docker compose logs --tail 100 backend
 |---|---|
 | Browser certificate warning | Install the college certificate or trust the internal CA ([SETUP.md §3.1](../SETUP.md#31-https-certificate)) |
 | Sign-in is refused with HTTP 429 (rate limited) | Five attempts per minute per client. Wait one minute |
+| "Cannot reach the ClassroomGuard server at …" | The API is not running or the address is wrong. Check `sudo docker compose ps`; in the desktop app, check the address shown in the message (tray menu → *Change server…*) |
+| "This account is disabled" | An administrator must re-enable the user on the **Users** page |
 | Live updates do not arrive (alerts need a reload) | The page address must be listed in `ALLOWED_ORIGINS` exactly (scheme, host and port), because the WebSocket checks the `Origin` header. Also check that any proxy in front forwards WebSocket upgrades on `/ws` |
 | Desktop app: "Could not connect to …" on the first-run screen | The address must be the one staff open in the browser, and the server must be running. On a developer PC that is `http://localhost:8000` after `scripts\start-local.ps1` |
 | Desktop app: signed in, but no pop-up alerts | `DESKTOP_APP_ORIGIN` must be `app://classroomguard` (the default) in the server's `.env`. On Windows, also allow notifications for ClassroomGuard in Settings → System → Notifications |
@@ -44,6 +46,7 @@ sudo docker compose logs --tail 100 backend
 | Live view says "Add its stream URL" | Enter the camera's RTSP URL on the Cameras page. The AI engine works without it |
 | Saving a stream URL fails with `422` | Only `rtsp://`, `rtsps://`, `http://` and `https://` addresses are accepted, and not `localhost`, loopback or link-local addresses. Use the camera's LAN address |
 | The stream URL shows `***:***` | Camera usernames and passwords are hidden from everyone. Saving the form unchanged keeps them; type the full URL again to change them |
+| Camera behind a VGA capture card stays offline | The stream URL must use the capture PC's LAN IP (`rtsp://<LAN-IP>:8554/cam1`), not `localhost`, because the backend and AI engine run in containers. MediaMTX and ffmpeg must keep running on that PC, and port 8554 must be open to the server ([SETUP.md §3.3](../SETUP.md#33-classrooms-and-cameras)) |
 | Low frame rate | One RTX 4070-class GPU handles about four cameras. Reduce cameras per engine or add an AI machine ([DEPLOY_ONPREM.md §9](DEPLOY_ONPREM.md#9-operations)) |
 | AI engine on a second machine cannot reach the server | `BACKEND_URL` must be the server's HTTPS address; with the internal CA set `REQUESTS_CA_BUNDLE` to its root certificate |
 | Evidence images missing on a second AI machine | That machine's `./storage` must be the main server's `storage/` share |
@@ -56,7 +59,7 @@ sudo docker compose logs --tail 100 backend
 | Uploaded recordings are not analysed | The `ai-recordings` worker must be running on a GPU machine with `AI_SERVICE_TOKEN` set |
 | Evidence page shows no periodic frames | On an installation with more than one organisation, periodic frames (which carry no organisation) are shown only to super admins. Alert evidence frames are shown to their organisation |
 | `POST /api/v1/uploads/video` returns 410 | This route was retired in 1.2.0; upload with `POST /api/v1/recordings` |
-| Webhook save or delivery fails with "private or reserved network" | Webhooks must point to a public address (Slack, Teams or a public HTTPS endpoint); internal addresses are blocked |
+| Webhook save or delivery fails with "private or reserved network" | Webhooks go to public addresses (Slack, Teams or a public HTTPS endpoint) unless the receiver's private network is listed in `WEBHOOK_ALLOWED_NETWORKS` ([CONFIGURATION.md](CONFIGURATION.md#application)). Loopback and link-local addresses are always refused |
 
 ## Development
 
@@ -64,6 +67,7 @@ sudo docker compose logs --tail 100 backend
 |---|---|
 | `npm ci` warns about the engine version | Use Node.js 22 (`nvm use` reads `.nvmrc`) |
 | Backend tests fail with `401`/`429` on login | Start the API with `RATE_LIMIT_ENABLED=false` and seed the demo accounts (`python -m backend.seed_users`, `python -m backend.seed_data`) |
+| Three `test_tenant_isolation.py` tests fail with `401` or `KeyError: 'streamUrl'` | Set `TEST_AI_SERVICE_TOKEN` to the API's `AI_SERVICE_TOKEN` before running the tests |
 | `ModuleNotFoundError: No module named 'backend'` | Run the API and scripts from the repository root; run backend tests from `backend/` (see `backend/pytest.ini`) |
 | End-to-end tests fail on the first run only | The Vite dev server compiles pages on first request. Re-run, or point `PLAYWRIGHT_BASE_URL` at a built stack |
 | `scripts\start-local.ps1` cannot be run ("running scripts is disabled") | Double-click `scripts\start-local.cmd`, or run `powershell -ExecutionPolicy Bypass -File scripts\start-local.ps1` |

@@ -29,8 +29,8 @@ What the desktop app adds:
 cd desktop
 npm install
 npm start           # builds the web app (repository root) and opens the desktop app
-npm run dist:win    # Windows installer  -> desktop/release/ClassroomGuard Setup 1.1.0.exe
-npm run dist:mac    # macOS .dmg (must be built on a Mac)
+npm run dist:win    # Windows installer  -> desktop/release/ClassroomGuard-Setup-<version>.exe
+npm run dist:mac    # macOS universal .dmg, Apple silicon and Intel (must be built on a Mac)
 npm run dist:linux  # Linux AppImage and .deb
 npm run check       # syntax checks and unit tests
 ```

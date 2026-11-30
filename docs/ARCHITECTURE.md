@@ -92,8 +92,8 @@ sequenceDiagram
 | Stage | Implementation |
 |---|---|
 | Capture | `ai/src/camera_manager.py`: one reader per camera, RTSP reconnect, drops corrupt grey frames, measures the processing rate |
-| Object detection | YOLO26s fine-tuned for `cell_phone` and `calculator` (`ai/models/exam_detector.pt`), 1280 px input, FP16 on CUDA, per-class thresholds from the evaluation report |
-| People | YOLOv8m-pose for person boxes and wrist keypoints |
+| Object detection | YOLO26s fine-tuned for `cell_phone` and `calculator` (`ai/models/exam_detector.pt`), 1280 px input, FP16 on CUDA, per-class thresholds chosen in the evaluation report and set in the config file |
+| People | YOLOv8m-pose for person boxes and wrist keypoints (640 px in `config.yaml`, 960 px in `config_exam.yaml`) |
 | Tracking | ByteTrack, per camera |
 | Association | Each object goes to the nearest person; within reach of a wrist = *in hand* (HIGH), otherwise *at desk* (MEDIUM) |
 | Confirmation | Time-based persistence: 1 s for a phone, 1.5 s for a calculator |
@@ -159,7 +159,9 @@ flowchart LR
 - `electron-updater` checks this repository's GitHub Releases at start and every 4 hours. A new
   version shows a download icon in the top bar (`UpdateButton`); clicking it downloads the update,
   installs it silently and restarts the app. Nothing is downloaded before the click. Releases are built by
-  `.github/workflows/desktop-release.yml` when a `v*` tag is pushed.
+  `.github/workflows/desktop-release.yml` when a `v*` tag is pushed; `npm run release -- X.Y.Z --push`
+  (`scripts/release.mjs`) sets the version everywhere and pushes that tag. The macOS build is
+  universal (Apple silicon and Intel).
 
 ## Background jobs
 

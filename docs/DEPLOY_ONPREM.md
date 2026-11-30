@@ -53,6 +53,7 @@ nvidia-smi                                   # must list the GPU
 |---|---|---|---|
 | Staff PCs / phones | Server | 443 (and 80 → redirect) | Web app and API |
 | Server | Cameras / NVR | 554 (RTSP) | Video for the AI engine |
+| Server | Capture PC (VGA-only cameras) | 8554 (RTSP, MediaMTX) | Video from a USB capture card |
 | Server | College mail server | 587 or 465 | Password-reset emails |
 | Server | Internet (install/update only) | 443 | Docker images, Python and npm packages |
 
@@ -135,6 +136,12 @@ Test it: on the sign-in page use **Forgot password?** with your admin email.
 4. `sudo docker compose up -d ai`. The header in the web app shows **AI Online** within a
    minute; detections appear under **Detection Events** and **Evidence**.
 
+Cameras that plug into a DVR/NVR already have an RTSP stream on the DVR: connect the DVR to the
+network and use its per-channel URL. A camera with only a VGA output needs a USB capture card
+on a PC that republishes it as RTSP with MediaMTX (port 8554); use that PC's LAN IP, not
+`localhost`. Both are described step by step in
+[SETUP.md §3.3](../SETUP.md#33-classrooms-and-cameras).
+
 Exam rules (phone always prohibited; calculator only when `calculator_usage.allowed: false`) and
 timings are in `ai/config.yaml`; see [ai/README.md](../ai/README.md).
 
@@ -185,7 +192,7 @@ Update to a new release (takes a backup first, adds any secrets the new release 
 `.env`, and database migrations run automatically):
 
 ```bash
-sudo ./scripts/update.sh            # or: sudo ./scripts/update.sh v1.2.0
+sudo ./scripts/update.sh            # or: sudo ./scripts/update.sh v1.2.6
 ```
 
 Updates restart the services: run them outside exam hours. The server never updates itself;

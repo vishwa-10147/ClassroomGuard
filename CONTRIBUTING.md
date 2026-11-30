@@ -39,8 +39,9 @@ Common types: `feat`, `fix`, `docs`, `test`, `refactor`, `chore`, `ci`. Common s
 ruff check backend/
 mypy --config-file backend/pyproject.toml backend/app/ --ignore-missing-imports
 
-# Backend tests: start the API with RATE_LIMIT_ENABLED=false and demo seed data first
-cd backend && TEST_BASE_URL=http://localhost:8000 python -m pytest tests/ && cd ..
+# Backend tests: start the API with RATE_LIMIT_ENABLED=false and demo seed data first;
+# TEST_AI_SERVICE_TOKEN is the API's AI_SERVICE_TOKEN (needed by the service-token tests)
+cd backend && TEST_BASE_URL=http://localhost:8000 TEST_AI_SERVICE_TOKEN=<token> python -m pytest tests/ && cd ..
 
 # AI rules
 cd ai && python -m pytest tests/ && cd ..

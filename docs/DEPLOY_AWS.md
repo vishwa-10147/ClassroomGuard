@@ -42,8 +42,11 @@ The AI engine reads the classroom cameras (RTSP) and sends detections to the API
 | Role | Instance | GPU | Fits |
 |---|---|---|---|
 | Web platform only | `t3.large` (2 vCPU, 8 GB) | – | API, worker, frontend |
-| Web + AI | `g4dn.xlarge` (4 vCPU, 16 GB) | NVIDIA T4 16 GB | ~4 cameras at 1280 px, FP16 |
-| Web + AI, more cameras | `g5.xlarge` (4 vCPU, 16 GB) | NVIDIA A10G 24 GB | ~8–10 cameras |
+| Web + AI | `g4dn.xlarge` (4 vCPU, 16 GB) | NVIDIA T4 16 GB | ~2–3 cameras at 1280 px, FP16 (estimate) |
+| Web + AI, more cameras | `g5.xlarge` (4 vCPU, 16 GB) | NVIDIA A10G 24 GB | ~4–5 cameras (estimate) |
+
+Camera counts are estimates scaled from the measured RTX 4070 figure in
+[ai/README.md](../ai/README.md#performance); measure on the instance before sizing a deployment.
 
 Use the **AWS Deep Learning Base GPU AMI (Ubuntu 22.04)**: it ships the NVIDIA driver, Docker
 and the NVIDIA Container Toolkit, so `--gpus all` works out of the box. Exporting TensorRT
