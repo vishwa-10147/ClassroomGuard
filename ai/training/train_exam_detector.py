@@ -33,20 +33,23 @@ def main() -> None:
     ap.add_argument("--imgsz", type=int, default=1280)
     ap.add_argument("--batch", type=int, default=3)  # 1280px on an 8 GB GPU
     ap.add_argument("--name", default="exam_detector")
+    ap.add_argument("--data", default=str(DATA))
+    ap.add_argument("--out", default=str(OUT_WEIGHTS), help="where best.pt is copied (keep the deployed model until compared)")
+    ap.add_argument("--close-mosaic", type=int, default=15)
     args = ap.parse_args()
 
     from ultralytics import YOLO
 
     model = YOLO(args.model)
     model.train(
-        data=str(DATA),
+        data=args.data,
         epochs=args.epochs,
         imgsz=args.imgsz,
         batch=args.batch,
         patience=30,
         optimizer="auto",
         cos_lr=True,
-        close_mosaic=15,
+        close_mosaic=args.close_mosaic,
         mosaic=1.0,
         mixup=0.0,
         scale=0.5,
@@ -68,9 +71,10 @@ def main() -> None:
     )
 
     best = AI_DIR / "runs" / args.name / "weights" / "best.pt"
-    OUT_WEIGHTS.parent.mkdir(exist_ok=True)
-    shutil.copy(best, OUT_WEIGHTS)
-    print(f"Best weights copied to {OUT_WEIGHTS}")
+    out = Path(args.out)
+    out.parent.mkdir(exist_ok=True)
+    shutil.copy(best, out)
+    print(f"Best weights copied to {out}")
 
 
 if __name__ == "__main__":

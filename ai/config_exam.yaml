@@ -28,8 +28,8 @@ models:
     weights: "models/exam_detector.pt"      # cell_phone + calculator, trained by training/train_exam_detector.py
     fallback_weights: "models/yolo26m_custom.pt"
     confidence: 0.10                         # pre-filter only; per-class thresholds below decide
-    class_confidence:                        # max-F1 thresholds picked on the val split (models/exam_detector.eval.json)
-      cell_phone: 0.34                       # val max-F1; on real footage lower values flag pens / desk tape
+    class_confidence:                        # first model's val max-F1; kept for the retrained model (207-B eval used these)
+      cell_phone: 0.34                       # lower values flag pens / desk tape on real footage
       calculator: 0.59
     iou_threshold: 0.45
     input_size: 1280                         # trained at 1280: phones are ~20-30px in CCTV frames
