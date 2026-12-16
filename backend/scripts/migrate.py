@@ -11,12 +11,12 @@ Usage (from the repo root, or /app in the container):
 import asyncio
 from pathlib import Path
 
+from alembic.config import Config
 from backend.app.core.config import settings
 from sqlalchemy import inspect
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from alembic import command
-from alembic.config import Config
 
 BASELINE = "e4d73b38f52f"
 ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"

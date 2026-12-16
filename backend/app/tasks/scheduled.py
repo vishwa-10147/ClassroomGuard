@@ -47,10 +47,11 @@ def scheduled_weekly_report() -> str:
 
 async def _mark_stale_cameras_offline() -> int:
     from datetime import UTC, datetime, timedelta
+    from typing import cast
 
     from backend.app.core.database import AsyncSessionLocal
     from backend.app.models.camera import Camera
-    from sqlalchemy import update
+    from sqlalchemy import CursorResult, update
 
     cutoff = datetime.now(UTC) - timedelta(seconds=CAMERA_STALE_AFTER_S)
     async with AsyncSessionLocal() as db:
@@ -60,7 +61,7 @@ async def _mark_stale_cameras_offline() -> int:
             .values(status="offline", fps=0, ai_processing=False)
         )
         await db.commit()
-        return result.rowcount or 0
+        return cast(CursorResult, result).rowcount or 0
 
 
 CAMERA_STALE_AFTER_S = 120
