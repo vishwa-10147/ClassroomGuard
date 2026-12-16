@@ -44,7 +44,7 @@ def _safe_evidence_path(directory: Path, filename: str) -> Path:
     return candidate
 
 
-def _basename(path: str | None) -> str | None:
+def _basename(path: object) -> str | None:
     if not isinstance(path, str) or not path:
         return None
     return path.replace("\\", "/").rsplit("/", 1)[-1] or None

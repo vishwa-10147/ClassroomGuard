@@ -1,6 +1,7 @@
 import csv
 import io
 from datetime import UTC, datetime, timedelta
+from typing import cast
 
 from backend.app.api.dependencies import get_db, require_permission
 from backend.app.models.alert import Alert
@@ -42,7 +43,7 @@ def _day_key(value) -> str:
 
 async def _counts(db: AsyncSession, stmt) -> dict[str, int]:
     """Run a (key, count) GROUP BY query."""
-    return {str(key): int(n) for key, n in (await db.execute(stmt)).all()}
+    return {str(key): int(cast(int, n)) for key, n in (await db.execute(stmt)).all()}
 
 
 @router.get("/generate")
