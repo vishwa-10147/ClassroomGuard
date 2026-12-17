@@ -21,9 +21,15 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
 
 // Register service worker for PWA (not in the desktop app, which ships its files itself)
 if ('serviceWorker' in navigator && !window.classroomguard) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => {
-      // SW registration failed — non-critical
+  if (import.meta.env.PROD) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/sw.js').catch(() => {
+        // SW registration failed — non-critical
+      });
     });
-  });
+  } else {
+    // Dev: a worker left over from a production preview would keep serving this app's
+    // cached pages to every other project run on the same localhost port.
+    navigator.serviceWorker.getRegistrations().then((regs) => regs.forEach((r) => r.unregister()));
+  }
 }

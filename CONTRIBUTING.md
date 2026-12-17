@@ -103,7 +103,7 @@ These are the same steps CI runs in [`.github/workflows/ci.yml`](.github/workflo
 4. The **Desktop release** workflow builds the desktop installers and publishes the GitHub
    release with the changelog section as its notes.
 
-Dependabot opens weekly pull requests for dependency updates (`.github/dependabot.yml`), and
+Dependabot opens weekly or monthly pull requests for dependency updates (`.github/dependabot.yml`), and
 the CI `dependency-audit` job fails on known high or critical vulnerabilities in shipped
 packages.
 
