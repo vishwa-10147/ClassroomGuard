@@ -11,7 +11,7 @@ alembic==1.15.2
 PyJWT==2.15.1
 passlib[bcrypt]==1.7.4
 bcrypt==4.0.1
-opencv-python-headless==4.11.0.86
+opencv-python-headless==5.1.0.95
 aiofiles==25.1.0
 python-multipart==0.0.34
 slowapi==0.1.9
